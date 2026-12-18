@@ -1,0 +1,170 @@
+[
+  {
+    "id": 1,
+    "region": "Алтайский край",
+    "branch": "duma",
+    "n": 1834,
+    "sha256": "3bdd5f25c3954f99825e28a80259cde086ee7ac1f4487901fe32379192ca856e"
+  },
+  {
+    "id": 2,
+    "region": "Алтайский край",
+    "branch": "president",
+    "n": 1698,
+    "sha256": "0d2841dd2cb37c0fa729bd47fdebdbfc862d7297d5cbe40dd5e277a26987f13c"
+  },
+  {
+    "id": 3,
+    "region": "Краснодарский край",
+    "branch": "duma",
+    "n": 2855,
+    "sha256": "5f8a2a952baf152818e72f958386605cf03c02023a26f5c9f2a1d2750c8744f7"
+  },
+  {
+    "id": 4,
+    "region": "Краснодарский край",
+    "branch": "president",
+    "n": 2866,
+    "sha256": "19a0c6dcfae236c97d106fc812bfc59a3043384ed069d3f984f3ddd7c38e0b02"
+  },
+  {
+    "id": 5,
+    "region": "Москва",
+    "branch": "duma",
+    "n": 3643,
+    "sha256": "72ebfd0a31ebebcd16822e4966c09de1c9c13943f344dee3c8739d3e5472bb47"
+  },
+  {
+    "id": 6,
+    "region": "Москва",
+    "branch": "president",
+    "n": 2198,
+    "sha256": "77edb3b0be488132cc2513db8826c3c991d2cfec3ace8ee840f8dede0d490a17"
+  },
+  {
+    "id": 7,
+    "region": "Московская область",
+    "branch": "duma",
+    "n": 4103,
+    "sha256": "0b372265b6b2008b0f66c85485616c91fb7064b7e0365493d4b13010aa12469b"
+  },
+  {
+    "id": 8,
+    "region": "Московская область",
+    "branch": "president",
+    "n": 3985,
+    "sha256": "90785907ded61278af18bfa2980b73d29f165b12201908dd875d9bee4a5ed085"
+  },
+  {
+    "id": 9,
+    "region": "Орловская область",
+    "branch": "duma",
+    "n": 703,
+    "sha256": "62c646f86e8764f6893c0df82164f73732604575c2a02ee673842bdca084825f"
+  },
+  {
+    "id": 10,
+    "region": "Орловская область",
+    "branch": "president",
+    "n": 694,
+    "sha256": "10459663a39f5733869ba58c9d8983c4f74f3ab0518b78d8e367f5e44ecb3da7"
+  },
+  {
+    "id": 11,
+    "region": "Ростовская область",
+    "branch": "duma",
+    "n": 2614,
+    "sha256": "4305a7416134ebe37655237d28d5e5021f01b882d19b8fa877878eae60e62ac0"
+  },
+  {
+    "id": 12,
+    "region": "Ростовская область",
+    "branch": "president",
+    "n": 2550,
+    "sha256": "8476a43c772aba06ecd411769cfbb74f20c7c53b83dd1fedeb20c318b0097615"
+  },
+  {
+    "id": 13,
+    "region": "Иркутская область",
+    "branch": "president",
+    "n": 1898,
+    "sha256": "4112ccee7b8a354cf93ce634acf69f23e5809bed7bd16c2c6aaf05ca539a9c47"
+  },
+  {
+    "id": 14,
+    "region": "Иркутская область",
+    "branch": "duma",
+    "n": 1962,
+    "sha256": "d1de028ca6ee6720e21b130b146fd550a2f112a19c873bfb1eeae08b76a75177"
+  },
+  {
+    "id": 15,
+    "region": "город Севастополь",
+    "branch": "president",
+    "n": 188,
+    "sha256": "5362865000f601c55e9a0faebf7c620a43617f6e8215d612a17a384bf3db8865"
+  },
+  {
+    "id": 16,
+    "region": "Вологодская область",
+    "branch": "president",
+    "n": 917,
+    "sha256": "7cc37acce704c4f4a8de17dd8c75c3e96c247d469f667dec8e7a33a1a348be68"
+  },
+  {
+    "id": 17,
+    "region": "Волгоградская область",
+    "branch": "duma",
+    "n": 1475,
+    "sha256": "cfe9547a2b629b7f48be5f23c3252e5b0af52b291f47bd5da40c752dc1291813"
+  },
+  {
+    "id": 18,
+    "region": "Вологодская область",
+    "branch": "duma",
+    "n": 956,
+    "sha256": "78cc49cb9e07edb1ade3e0b877a0580dc0dfbab665c6713a80ea75f65f819602"
+  },
+  {
+    "id": 19,
+    "region": "Волгоградская область",
+    "branch": "president",
+    "n": 1408,
+    "sha256": "d2e0a99f2114273a8abc6d2f2db377dd2ce54ecb9f4c889e8f8350f082911628"
+  },
+  {
+    "id": 20,
+    "region": "город Севастополь",
+    "branch": "duma",
+    "n": 186,
+    "sha256": "7a0ed202af3706195f46a19a71af2ad280c252efa561afc908c328043404384f"
+  },
+  {
+    "id": 21,
+    "region": "Астраханская область",
+    "branch": "duma",
+    "n": 588,
+    "sha256": "c822c0ccc7054e4a0c1f3baf30507a7cfb37d667d9822214ae3f14f49d0767b6"
+  },
+  {
+    "id": 22,
+    "region": "Астраханская область",
+    "branch": "president",
+    "n": 585,
+    "sha256": "9fefabf5784b25c0dfede29af01b3fafb976e79a210764b33a3cf1a24a9c7935"
+  },
+  {
+    "id": 23,
+    "region": "Белгородская область",
+    "branch": "duma",
+    "n": 1263,
+    "sha256": "a5e0c2e2528a3ee8432ef923dbe6c306b8de378d80b651335acf9371c566f37e"
+  },
+  {
+    "id": 24,
+    "region": "Белгородская область",
+    "branch": "president",
+    "n": 1267,
+    "sha256": "083457c4755dc6a9d381d95a2f58f0febebc9383bb63113b13e95adac8c1c849"
+  }
+]

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<p class="page-kicker">Проект</p>
+<div class="page-head">
+  <div>
+    <h1 class="h3 mb-1">{{ project.name }}</h1>
+    <p class="text-muted mb-0">{{ project.description }}</p>
+  </div>
+</div>
+<p class="d-flex flex-wrap gap-2 mb-4">
+  <a class="btn btn-sm btn-primary" href="{% url 'projects:votes' project.uuid %}">Импорт голосов</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'projects:vote_versions' project.uuid %}">Сохранённые массивы</a>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'projects:dataset_upload' project.uuid %}">Импорт 1.2</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'projects:run_create' project.uuid %}">Новый запуск</a>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'projects:members' project.uuid %}">Участники</a>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'projects:audit' project.uuid %}">Аудит</a>
+</p>
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="surface h-100">
+      <h2 class="h5">Версии данных</h2>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Версия</th><th>Статус</th><th>Строк</th><th>SHA-256</th></tr></thead>
+        <tbody>
+        {% for ds in datasets %}
+          <tr>
+            <td><a href="{% url 'projects:dataset_quality' project.uuid ds.uuid %}">v{{ ds.version }}</a></td>
+            <td>{{ ds.get_status_display }}</td>
+            <td>{{ ds.row_count }}</td>
+            <td class="small font-monospace">{{ ds.sha256|slice:":12" }}…</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">Пока нет загрузок.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="surface h-100">
+      <h2 class="h5">Запуски</h2>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Идентификатор</th><th>Статус</th><th>Зерно</th></tr></thead>
+        <tbody>
+        {% for run in runs %}
+          <tr>
+            <td><a href="{% url 'projects:run_progress' project.uuid run.uuid %}">{{ run.uuid|truncatechars:13 }}</a></td>
+            <td>{{ run.get_status_display }}</td>
+            <td>{{ run.seed }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3">Запусков ещё не было.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

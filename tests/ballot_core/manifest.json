@@ -1,0 +1,48 @@
+{
+  "15": {
+    "input_sha": "5362865000f601c55e9a0faebf7c620a43617f6e8215d612a17a384bf3db8865",
+    "partition_sha": "75376f19229d0cefeaf12761e4b3c91513505b6b7cb8ef9bac9cb6790209ae77",
+    "n": 188,
+    "width": 4,
+    "mask": "FULL",
+    "sizes": [
+      185,
+      3
+    ],
+    "algorithm": "hierarchy",
+    "variant": 1
+  },
+  "20": {
+    "input_sha": "7a0ed202af3706195f46a19a71af2ad280c252efa561afc908c328043404384f",
+    "partition_sha": "56c92ae1ced2d1693c4726750fbd0a72d63f74b022871f7fedea9d7d94dcccad",
+    "n": 186,
+    "width": 14,
+    "mask": "1.2.4.8.16.32.64.128.512.1280.2048.4096.8192",
+    "sizes": [
+      142,
+      2,
+      2,
+      17,
+      2,
+      2,
+      13,
+      6
+    ],
+    "algorithm": "Hellinger",
+    "variant": 4
+  },
+  "24": {
+    "input_sha": "083457c4755dc6a9d381d95a2f58f0febebc9383bb63113b13e95adac8c1c849",
+    "partition_sha": "2d46f8ee9fb82be53d51cf0e652ef19c21bc5c7b65ba974962b010490c7a9f6c",
+    "n": 1267,
+    "width": 4,
+    "mask": "2.13",
+    "sizes": [
+      656,
+      494,
+      117
+    ],
+    "algorithm": "hierarchy",
+    "variant": 2
+  }
+}

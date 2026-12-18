@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Проекты{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="page-kicker">Рабочий стол</p>
+    <h1 class="h3 mb-0">Проекты</h1>
+  </div>
+  {% if user.role != "viewer" or user_is_admin %}
+  <a class="btn btn-primary" href="{% url 'projects:create' %}">Новый проект</a>
+  {% endif %}
+</div>
+<div class="row g-3">
+  {% for project in projects %}
+  <div class="col-md-4">
+    <a class="surface project-card" href="{% url 'projects:detail' project.uuid %}">
+      <h2 class="h5">{{ project.name }}</h2>
+      <p class="text-muted small mb-0">{{ project.description|truncatechars:140 }}</p>
+    </a>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="surface empty-state">
+      <p class="mb-0">Нет доступных проектов. Создайте первый, чтобы загрузить данные УИК.</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

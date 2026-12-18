@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Импорт голосов · {{ project.name }}{% endblock %}
+{% block body_class %}vote-app{% endblock %}
+{% block content %}
+<a class="small" href="{% url 'projects:detail' project.uuid %}">← {{ project.name }}</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-3">
+  <h1 class="mb-0">Импорт голосов</h1>
+  <div class="vote-steps">1 &nbsp;Данные　→　2 &nbsp;Проверка{% if proof %}　→　3 &nbsp;Контроль{% endif %}</div>
+</div>
+{% if problem %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endif %}
+{% if result %}{% include "datasets/control.html" %}{% endif %}
+{% if report %}{% include "datasets/ballot_report.html" %}{% endif %}
+{% if not token %}
+<div class="row g-4">
+<div class="col-lg-7">
+<form class="vote-box" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <h2>Таблица по участкам</h2>
+  <p>Один регион и одна кампания. Каждая строка — отдельная УИК.</p>
+  <label for="file">Файл CSV или Excel (.xlsx)</label>
+  <input id="file" class="form-control my-2" type="file" name="file" accept=".csv,.xlsx" required>
+  <p class="small">Файл доступен для проверки до 15 минут. После проверки можно сохранить версию в проекте.</p>
+  <button class="btn btn-primary" name="action" value="upload">Открыть таблицу</button>
+</form>
+</div>
+<aside class="col-lg-5"><div class="vote-hint"><h2>Как подготовить данные</h2>
+Укажите голоса целыми числами. Оставьте отдельный столбец для каждого участника выборов.
+{% include "datasets/samples.html" %}</div></aside>
+</div>
+{% else %}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+  <b>{{ filename }}</b><a href="{{ request.path }}">Выбрать другой файл</a>
+</div>
+<form method="post" class="vote-box mb-3">
+  {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+  <div class="d-flex flex-wrap align-items-end gap-3">
+    <label>Строка заголовков<input type="number" min="1" max="10000" required name="header" value="{{ header }}" class="form-control"></label>
+    {% if csv %}
+    <label>Кодировка<select name="encoding" class="form-select"><option value="utf-8-sig">UTF-8</option><option value="cp1251" {% if options.encoding == "cp1251" %}selected{% endif %}>Windows-1251</option></select></label>
+    <label>Разделитель<select name="separator" class="form-select">{% for k,v in separators.items %}<option value="{{ k }}" {% if k == options.separator %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    {% else %}
+    <label>Лист<select name="sheet" class="form-select">{% for s in sheets %}<option {% if s == options.sheet %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <button class="btn btn-outline-primary" name="action" value="read">Перечитать и сбросить роли</button>
+  </div>
+</form>
+{% if table %}
+<form method="post" id="map" class="vote-box">
+  {% csrf_token %}
+  <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="header" value="{{ header }}">
+  {% if save_proof %}<input type="hidden" name="save_proof" value="{{ save_proof }}">{% endif %}
+  {% if proof %}<input type="hidden" name="proof" value="{{ proof }}">{% endif %}
+  <input type="hidden" name="sheet" value="{{ table.sheet }}"><input type="hidden" name="encoding" value="{{ table.encoding }}"><input type="hidden" name="separator" value="{{ table.separator }}">
+  <h2>Кампания и регион</h2>
+  <div class="row g-3">
+    <label class="col-md-4">Вид выборов<select class="form-select" name="branch" required><option value="">Выберите вид</option>{% for k,v in branches.items %}<option value="{{ k }}" {% if k == request.POST.branch %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="col-md-3">Кампания<input class="form-control" name="campaign" maxlength="200" value="{{ request.POST.campaign }}" required></label>
+    <label class="col-md-2">Год<input class="form-control" name="year" type="number" min="1000" max="9999" value="{{ request.POST.year }}" required></label>
+    <label class="col-md-3">Регион<input class="form-control" name="region" maxlength="200" value="{{ request.POST.region }}" required></label>
+  </div>
+  <h2 class="mt-4">Столбцы таблицы <small>· {{ table.rows|length }} строк</small></h2>
+  <p>Выберите один столбец УИК. Для голосов проверьте названия и порядок в бюллетене от 1. Проценты и служебные поля пропустите.</p>
+  <div class="table-responsive">
+    <table class="table align-middle"><thead><tr><th>№</th><th>Заголовок</th><th>Первые значения</th><th>Роль</th><th>Порядок</th><th>Название позиции</th></tr></thead>
+    <tbody>{% for c in cols %}<tr>
+      <td>{{ forloop.counter }}</td><th scope="row">{{ c.header|default:"Без названия" }}</th>
+      <td>{% for v in c.examples %}{{ v|default:"(пусто)" }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+      <td><select class="form-select" name="role{{ c.index }}" aria-label="Роль {{ forloop.counter }}">{% for k,v in roles.items %}<option value="{{ k }}" {% if k == c.role %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
+      <td><input class="form-control" type="text" inputmode="numeric" name="order{{ c.index }}" value="{{ c.order }}" aria-label="Порядок {{ forloop.counter }}"></td>
+      <td><input class="form-control" name="name{{ c.index }}" value="{{ c.name }}" aria-label="Название {{ forloop.counter }}"></td>
+    </tr>{% endfor %}</tbody></table>
+  </div>
+  <button class="btn btn-primary" name="action" value="check">Подтвердить и проверить</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

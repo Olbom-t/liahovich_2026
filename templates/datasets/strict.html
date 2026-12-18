@@ -1,0 +1,37 @@
+<p><a href="{% url 'projects:vote_job' project.uuid job.request_data.parent %}">Первичный анализ и контроль полного профиля</a></p>
+{% if strict %}
+<section class="vote-box mb-4">
+<h2>Строгое решение CM1.2-D · {{ strict.mask }}</h2>
+{% if strict.outcome == "no_nomination" %}
+<p>Нет внутренней номинации. Сохранён полный профиль. Внешние повторы не требовались.</p>
+{% elif strict.outcome == "full" %}
+<p>Внешняя проверка не подтвердила сокращение. Сохранён полный профиль.</p>
+{% elif strict.outcome == "sufficient" %}<p>Подтверждена достаточность сокращённого состава. Улучшение не установлено.</p>
+{% else %}<p>Подтверждено улучшающее сокращение.</p>{% endif %}
+<p>Исходных позиций 4 · блоков {{ strict_blocks|length }} · независимая размерность {{ strict_dim }} · групп {{ strict.chosen.k }} · размеры {{ strict.sizes|join:" · " }}</p>
+<p>Блоки · {{ strict_blocks|join:" / " }}{% if strict_omitted %}. Пропущены {{ strict_omitted|join:", " }}{% endif %}</p>
+<p>Строки медоидов · {{ centers|join:", " }}</p>
+<p>Q95 {{ strict.chosen.q|floatformat:6 }} · C10 (доля) {{ strict.chosen.c10|floatformat:4 }} · силуэт {{ strict.chosen.sil|floatformat:4 }}</p>
+<p>Внутренний ARI 12.0-D · H {{ strict_h|floatformat:4 }} · M {{ strict_m|floatformat:4 }}. Однородность сама по себе не подтверждает устойчивость и содержательность групп.</p>
+{% if strict.external %}
+<details><summary>Внешние проверки · 16+16 полных перевыборов</summary>
+<p>Для каждой модели нужны минимум 15 возвратов к сокращению из 16 и выполнение проверок неухудшения. Нижние границы разностей ARI и J* должны быть выше −0,02. Запасы геометрических ограничений должны оставаться неотрицательными с учётом числового допуска.</p>
+{% for model,s in strict.statistics.items %}<p><b>{% if model == "hyper" %}H{% else %}M{% endif %}</b> · средний ARI {{ s.ari|floatformat:5 }} · {% if s.passed %}условия выполнены{% else %}условия не выполнены{% endif %}</p>
+<ul>{% for field,value in s.bounds.items %}<li>{{ field }} · {{ value|floatformat:6 }}</li>{% endfor %}</ul>{% endfor %}
+</details>
+<p>Внутренняя номинация {{ strict.nomination }}. Внешние перевыборы с сокращением · H {{ strict.statistics.hyper.reduced }}/16 · M {{ strict.statistics.multi.reduced }}/16. Состав в повторах мог меняться.</p>
+{% endif %}
+<details><summary>Протокол внутренних проверок · {{ strict.internal|length }} масок</summary>
+<p>Защита пар, однородности и отдельных УИК предшествует последовательной проверке. NI обозначает неухудшение, harm — ущерб, uncertain — недостаточность доказательств.</p>
+<ul>{% for mask,row in strict.internal.items %}<li>{{ mask }} · {% if row.failures %}{{ row.failures }}{% else %}{{ row.test }} · повторов на модель {{ row.R }}{% endif %}</li>{% endfor %}</ul></details>
+</section>
+{% else %}<p>Итогового решения нет. В первичном анализе продолжает действовать полный состав.</p>{% endif %}
+{% if holdout %}
+<details class="vote-box mb-4">
+<summary>Проверка в исходном банке · 12+12 повторов</summary>
+<p>Частота победы в бюджете при повторном выборе на парах H/M. Эта частота сама по себе не даёт допуска.</p>
+<ul>{% for row in holdout.by_dimension %}<li>{{ row.mask }} · {{ row.holdout_count }}/12{% if row.practical_default %} · первичное предложение · побед между бюджетами {{ row.default_count }}/12{% endif %}</li>{% endfor %}</ul>
+<div class="table-responsive"><table class="table"><thead><tr><th>Маска</th><th>База</th><th>Модель</th><th>Показатель</th><th>Разность</th><th>95 % интервал</th></tr></thead>
+<tbody>{% for r in holdout.comparisons %}<tr><td>{{ r.mask }}</td><td>{{ r.against }} · {{ r.other }}</td><td>{{ r.model }}</td><td>{{ r.metric }}</td><td>{{ r.delta|floatformat:5 }}</td><td>{{ r.lower|floatformat:5 }} … {{ r.upper|floatformat:5 }}</td></tr>{% endfor %}</tbody></table></div>
+</details>
+{% endif %}
