@@ -1,0 +1,13 @@
+<section class="vote-box mb-4">
+<h2>Дерево Хеллингера · {{ campaign.region }} · {{ campaign.year }}</h2>
+<p>{{ positions|length }} исходных позиций · блоков {{ tree.blocks|length }} · независимая размерность {{ tree.chosen.dim }} · макрогрупп {{ tree.chosen.k }}</p>
+<p>Размеры групп в УИК · {{ tree.sizes|join:" · " }}</p>
+<p>Полное дерево · листьев {{ tree.full.sizes|length }} · размеры {{ tree.full.sizes|join:" · " }}</p>
+{% if tree.reason == "empty" %}<p>Нет дерева с 2–80 листьями для ранжирования. Оставлен полный состав без обрезки дерева.</p>
+{% else %}<p>Состав закреплён по рангам внутри каждой размерности и между размерностями. Маска {{ tree.mask }}. Проверено составов — {{ tree.bank|length }}.</p>
+<p>Внутренний ARI по 4 повторам каждого типа · H {{ tree.chosen.trainH|floatformat:4 }} · M {{ tree.chosen.trainM|floatformat:4 }}</p>{% endif %}
+<p>Однородность · Q95 {{ tree.chosen.q|floatformat:6 }} · C10 (доля) {{ tree.chosen.c10|floatformat:4 }}</p>
+{% if tree.chosen.k == 1 %}<p>Один лист. Разделение не подтверждено, силуэт и межгрупповая устойчивость не определены.</p>{% else %}<p>Силуэт {{ tree.chosen.sil|floatformat:4 }}</p>{% endif %}
+<details><summary>Закреплённые блоки · все партии учтены</summary><ol>{% for s in tree_blocks %}<li>{{ s }}</li>{% endfor %}</ol></details>
+<p class="mt-3">{% if dictionary %}Координаты G3 описывают УИК внутри своей макрогруппы. При нулевом ранге используется средний профиль. Ошибка восстановления на отложенных УИК оценивается в отдельной проверке CV.{% else %}Словарь G3 не готов.{% endif %}</p>
+</section>

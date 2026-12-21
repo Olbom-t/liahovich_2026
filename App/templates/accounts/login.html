@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Вход · Анализ УИК{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block chrome %}
+<main class="auth-form-wrap">
+  <section class="auth-card">
+    <div class="auth-brand">{% include "includes/mark.html" %} Анализ УИК</div>
+    <h1>Вход в приложение</h1>
+    <p class="auth-hint">Введите логин и пароль для доступа к проектам.</p>
+    <form method="post" class="auth-form" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button class="btn btn-primary w-100" type="submit">Войти</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

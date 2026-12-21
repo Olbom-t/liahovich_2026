@@ -1,0 +1,43 @@
+<section class="vote-box mb-4">
+{% if actions %}
+<h2>Дополнительные проверки</h2>
+<p>Каждая проверка создаёт отдельный результат. Рабочие назначения сохраняются.</p>
+<div class="d-flex flex-wrap gap-2">
+{% for op,title,id in actions %}
+<form method="post" action="{% url 'projects:vote_start' project.uuid job.version.uuid %}">
+{% csrf_token %}<input type="hidden" name="request_id" value="{{ id }}"><input type="hidden" name="parent" value="{{ job.uuid }}">
+<button class="btn btn-outline-primary" name="operation" value="{{ op }}">{{ title }}</button></form>
+{% endfor %}</div>
+{% for r,title in related %}<p class="mt-2"><a href="{% url 'projects:vote_job' project.uuid r.uuid %}">{{ title }} · {{ r.pk }} · {{ r.get_state_display }}</a></p>{% endfor %}
+{% else %}
+<h2>{{ check_title }}</h2>
+<p><a href="{% url 'projects:vote_job' project.uuid job.request_data.parent %}">Первичный анализ</a> · {{ campaign.region }} · {{ campaign.year }} · {{ report.accepted|length }} УИК</p>
+{% if not diagnostic %}<p>Итог не получен. Неполная проверка не даёт оснований для вывода.</p>
+{% elif job.request_data.operation == "ha" %}
+<p>По 4 парных возмущения H без возвращения и M по мультиномиальной модели. ARI описывает разметку, J* — соседство УИК с поправкой на случайность.</p>
+{% if campaign.branch == "duma" %}
+<p>HA3 — полное дерево. HA4 — рабочие блоки закреплены, дерево обучается заново. HA5 — диагностический переотбор динамической части банка.</p>
+{% else %}<p>HA1 — полный контроль. HA2 — практическое предложение. Настройки и составы фиксированы. HA не даёт строгого допуска.</p>{% endif %}
+{% for r in diagnostic.summary %}
+<h3 class="h5 mt-4">HA{{ r.v }} · {{ r.verdict|default:"Контроль" }}</h3>
+<p>Маска {{ r.mask }} · размерность {{ r.r }} · групп {{ r.k }}. Однородность на исходных данных · Q95 TV {{ r.q|floatformat:5 }} · доля C10 {{ r.c10|floatformat:4 }}.</p>
+{% if r.v == 5 %}<p>Доля точных возвратов состава · H {{ r.sameH|floatformat:2 }} · M {{ r.sameM|floatformat:2 }}</p>{% else %}<p>Совпадение состава задано протоколом.</p>{% endif %}
+{% if r.k > 1 %}
+<p>Средний ARI · H {{ r.ariH|floatformat:4 }} · M {{ r.ariM|floatformat:4 }}. Средний J* · H {{ r.JH|floatformat:4 }} · M {{ r.JM|floatformat:4 }}.</p>
+<p>Доля надёжных меток {{ r.reliable|floatformat:4 }}. Нужны защита C10, положительный запас и J* ≥ 0,50 в обеих моделях.</p>
+{% else %}<p>Один лист. Межгрупповая устойчивость не интерпретируется.</p>{% endif %}
+{% if r.verdict %}
+<p>{% if r.P1 == None %}P1 неприменим.{% else %}P1 {% if r.P1 %}пройден{% else %}не пройден{% endif %}. Пострадало УИК {{ r.harm }}, тяжёлых случаев {{ r.hard }}, изолятов {{ r.isolates }}.{% endif %}</p>
+{% if r.shape != None %}<p>Форма исходно / в повторах · {{ r.shape|yesno:"да,нет" }} / {{ r.shape_hm|yesno:"да,нет" }}. Неухудшение устойчивости · {{ r.NI|yesno:"да,нет" }}. Пороги ARI · {{ r.threshold|yesno:"да,нет" }}. Меньший ранг во всех повторах · {{ r.short8|yesno:"да,нет" }}.</p>{% endif %}
+{% endif %}
+{% endfor %}
+{% else %}
+<p>Ошибка восстановления в полном TV. A10 — доля УИК с ошибкой до 0,10. Она измеряет точность профиля отдельно от однородности групп C10.</p>
+<p>CV обучает дерево и декодеры на семи частях из восьми. Блоки выбраны ранее на всём исходном массиве. FIX использует заданные метки, REFIT — дерево по всему возмущённому входу. Обе оценки условны на метках.</p>
+<p>G3 использует локальные координаты, M0 — среднее группы. X3 — глобальный контроль сжатия без групп.</p>
+{% for item in diagnostic.original %}<p><b>{{ item.state }} · {{ item.tag }}</b> · средняя {{ item.mae|floatformat:5 }} · Q95 ошибки {{ item.q95|floatformat:5 }} · A10 {{ item.c10|floatformat:4 }} ({{ item.hit }}/{{ report.accepted|length }})</p>{% endfor %}
+{% if diagnostic.summary %}<details><summary>Чувствительность к возмущениям · 4 H и 4 M</summary>
+{% for item in diagnostic.summary %}<p>{{ item.state }} · {{ item.tag }} · {{ item.model }} · средний Q95 {{ item.q95|floatformat:5 }} · средний A10 {{ item.c10|floatformat:4 }} · минимум A10 {{ item.worst|floatformat:4 }}</p>{% endfor %}</details>{% else %}<p>Шумовые повторы не запускались.</p>{% endif %}
+{% endif %}
+{% endif %}
+</section>

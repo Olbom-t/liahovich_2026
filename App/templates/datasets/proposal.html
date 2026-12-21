@@ -1,0 +1,39 @@
+<section class="vote-box mb-4" aria-label="Результат отбора">
+<h2>Отбор a18d560b · рабочий состав FULL</h2>
+{% if not notice %}<p>Применён полный профиль четырёх кандидатов. Результат CM1.2-D сохраняется в отдельном запуске.</p>{% endif %}
+{% if checks %}
+<ul>{% for check in checks %}<li><a href="{% url 'projects:vote_job' project.uuid check.uuid %}">Проверка {{ check.pk }} · {{ check.get_state_display }}</a></li>{% endfor %}</ul>
+{% elif notice %}<p>Описательная проверка 12+12 не запускалась.</p>{% else %}<p>Строгая проверка CM1.2-D не проводилась.</p>{% endif %}
+{% if proposal.mask == "FULL" %}
+<p>По рангам также выбран полный состав.</p>
+{% else %}
+<p><strong>Предложение для проверки</strong> · {{ proposal.mask }} · блоков {{ blocks|length }} · независимая размерность {{ proposal.chosen.dim }}</p>
+<ol>{% for block in blocks %}<li>{{ block }}</li>{% endfor %}</ol>
+{% if omitted %}<p>Пропущены в предложении · {{ omitted|join:", " }}. Знаменатель сохранён.</p>{% endif %}
+<p>Ранги определяют предложение. Рабочие назначения определяются полным контролем.</p>
+{% endif %}
+<p>Измерено составов с учётом FULL — {{ proposal.candidates|length }}. Использованы первые 4 повтора H и 4 повтора M. Для каждого повтора настройки определялись заново на полном профиле.</p>
+<details><summary>Сравнение составов</summary>
+<p>Меньший вектор рангов выигрывает при сравнении слева направо. Сначала сравниваются составы одной размерности r, затем победители с учётом r. H и M здесь показывают средний ARI для отбора.</p>
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Маска</th><th>r</th><th>Q95</th><th>C10, доля</th><th>Силуэт</th><th>U</th><th>L</th><th>H</th><th>M</th><th>Ранги внутри r</th></tr></thead>
+<tbody>{% for r in proposal.candidates %}<tr>
+<th>{{ r.mask }}</th><td>{{ r.dim }}</td><td>{{ r.q|floatformat:5 }}</td><td>{{ r.c10|floatformat:5 }}</td><td>{{ r.sil|floatformat:5 }}</td><td>{{ r.unjustified|floatformat:5 }}</td><td>{{ r.loss|floatformat:5 }}</td><td>{{ r.H|floatformat:5 }}</td><td>{{ r.M|floatformat:5 }}</td><td>{{ r.rank_vector }}{% if r.winner %} · выбран{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div>
+<p>U — доля УИК без положительного запаса, L — максимальная потеря расстояния TV. В маске каждое число обозначает блок кандидатов по битам, начиная с 1, 2, 4, 8 в порядке бюллетеня.</p>
+<h3 class="h6">Ранги между размерностями</h3>
+<ul>{% for r in proposal.decision %}<li>{{ r.mask }} · {{ r.rank_vector }}{% if r.winner %} · выбран{% endif %}</li>{% endfor %}</ul>
+</details>
+{% if proposal.mask != "FULL" %}<details><summary>Пробные назначения по предложению</summary>
+<p>Номера групп независимы от нумерации полного контроля.</p>
+<table class="table"><thead><tr><th>Строка</th><th>УИК</th><th>Группа</th></tr></thead>
+<tbody>{% for row,g in proposed_rows %}<tr><td>{{ row.line }}</td><td>{{ row.label }}</td><td>{{ g }}</td></tr>{% endfor %}</tbody></table>
+</details>{% endif %}
+</section>
+<form class="vote-hint mb-4" method="post" action="{% url 'projects:vote_start' project.uuid job.version.uuid %}">
+  {% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}"><input type="hidden" name="parent" value="{{ job.uuid }}">
+  {% if notice %}<button class="btn btn-outline-primary" name="operation" value="holdout">Описательная проверка 12+12 без изменения FULL</button>{% else %}
+  <h2>Расширенная проверка</h2>
+  <p>Отдельное длительное задание. Сначала 12+12 отложенных повторов, затем внутренняя проверка CM1.2-D. При наличии номинации потребуются ещё 16+16 полных перевыборов. Можно отменить, сохранив исходный результат.</p>
+  <button class="btn btn-outline-primary" name="operation" value="verify">Запустить расширенную проверку</button>{% endif %}
+</form>

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} · Проект{% endblock %}
+{% block content %}
+<a class="project-return" href="{% url 'projects:dashboard' %}">← Проекты</a>
+<div class="page-head">
+  <div><h1>{{ project.name }}</h1>{% if project.description %}<p class="text-muted mb-0">{{ project.description }}</p>{% endif %}</div>
+  {% if analyst %}<a class="btn btn-primary" href="{% url 'projects:votes' project.uuid %}">Импорт голосов</a>{% endif %}
+</div>
+{% if analyst %}
+<div class="work-grid">
+  <section class="surface">
+    <h2><a href="{% url 'projects:vote_versions' project.uuid %}">Сохранённые массивы</a></h2>
+    {% for v in versions %}
+      <a class="record" href="{% url 'projects:vote_version' project.uuid v.uuid %}">
+        <span>{{ v.filename }}<small>{{ v.created_at|date:"d.m.Y · H:i" }} · Запусков {{ v.run_count }}</small></span><span aria-hidden="true">→</span>
+      </a>
+    {% empty %}
+      <p class="text-muted">Загрузите CSV или XLSX, проверьте столбцы и сохраните версию данных.</p>
+    {% endfor %}
+    {% if versions|length == 5 %}<a class="all-files" href="{% url 'projects:vote_versions' project.uuid %}">Все массивы →</a>{% endif %}
+  </section>
+  <section class="surface">
+    <h2>Последние запуски</h2>
+    {% for j in recent_jobs %}
+      <a class="record" href="{% url 'projects:vote_job' project.uuid j.uuid %}">
+        <span>№ {{ j.pk }} · {{ j.title }}<small>{{ j.version.filename }} · {{ j.created_at|date:"d.m.Y H:i" }}</small></span>
+        <span class="state state-{{ j.state }}">{{ j.get_state_display }}</span>
+      </a>
+    {% empty %}<p class="text-muted">Выберите сохранённый массив и запустите анализ. Здесь появятся ход расчёта и результаты.</p>{% endfor %}
+  </section>
+</div>
+<details class="project-tools"><summary>Управление проектом</summary>
+  <a href="{% url 'projects:members' project.uuid %}">Участники</a>
+  <a href="{% url 'projects:audit' project.uuid %}">Журнал действий</a>
+</details>
+{% elif not archive %}<p class="vote-hint">У вас доступ наблюдателя. Опубликованных результатов пока нет.</p>{% endif %}
+{% if archive or datasets %}
+<details class="project-tools"><summary>Архив версии 1.2</summary>
+  {% for ds in datasets %}<a href="{% url 'projects:dataset_quality' project.uuid ds.uuid %}">Данные v{{ ds.version }}</a>{% endfor %}
+  {% for run in archive %}<a href="{% url 'projects:run_progress' project.uuid run.uuid %}">Запуск № {{ run.pk }} · {{ run.get_status_display }}</a>{% endfor %}
+</details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Не найдено{% endblock %}
+{% block content %}
+<div class="surface">
+  <p class="page-kicker">Ошибка</p>
+  <h1 class="h3 mb-0">404 — объект не найден</h1>
+  <a class="btn btn-primary mt-4" href="{% url 'projects:dashboard' %}">К проектам</a>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+<section class="vote-box mb-4" aria-label="Результаты проверки">
+  {% if not version %}{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}{% endif %}
+  <h2>{% if report.eligible %}Данные прошли проверку{% elif version or report.valid %}Таблица прочитана. Обучение недоступно{% else %}Нужно исправить данные{% endif %}</h2>
+  <p>{{ campaign.name }} · {{ campaign.year }} · {{ campaign.region }} · {{ report.sheet }}</p>
+  <dl class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><dt>Исходных строк</dt><dd class="fs-4">{{ report.source }}</dd></div>
+    <div class="col-6 col-md-3"><dt>Принято</dt><dd class="fs-4">{{ report.accepted|length }}</dd></div>
+    <div class="col-6 col-md-3"><dt>Исключено</dt><dd class="fs-4">{{ report.excluded }}</dd></div>
+    <div class="col-6 col-md-3"><dt>Требуют исправления</dt><dd class="fs-4">{{ report.errors }}</dd></div>
+  </dl>
+  <p>Порядок голосов · {% for index,name in mapping.votes %}{{ name }}{% if not forloop.last %} → {% endif %}{% endfor %}</p>
+  {% if report.accepted %}
+  <details class="mb-3"><summary>Первые принятые строки</summary>
+    {% for p in report.accepted|slice:":3" %}<div>Строка {{ p.line }} · УИК {{ p.label }} · {{ p.counts|join:" / " }}</div>{% endfor %}
+  </details>
+  {% endif %}
+  {% if report.issues %}
+  <div class="table-responsive">
+    <table class="table"><thead><tr><th>Статус</th><th>Лист</th><th>Строка</th><th>Столбец</th><th>Значение</th><th>Причина</th><th>Что сделать</th></tr></thead>
+    <tbody>{% for e in events %}<tr>
+      <th scope="row" {% if e.level == "Ошибка" %}class="text-danger"{% endif %}>{{ e.level }}</th>
+      <td>{{ report.sheet }}</td><td>{{ e.line }}</td><td>{{ e.column|default:"—" }}</td><td>{{ e.value|default:"(пусто)" }}</td><td>{{ e.reason }}</td><td>{{ e.action }}</td>
+    </tr>{% endfor %}</tbody></table>
+  </div>
+  {% if events.has_other_pages %}
+    <div class="mb-3">
+      {% if version %}
+        {% if events.has_previous %}<a href="?page={{ events.previous_page_number }}">Назад</a>{% endif %}
+        {{ events.number }} из {{ events.paginator.num_pages }}
+        {% if events.has_next %}<a href="?page={{ events.next_page_number }}">Далее</a>{% endif %}
+      {% else %}
+      {% if events.has_previous %}<button class="btn btn-outline-primary" form="map" name="page" value="{{ events.previous_page_number }}">Назад</button>{% endif %}
+      {{ events.number }} из {{ events.paginator.num_pages }}
+      {% if events.has_next %}<button class="btn btn-outline-primary" form="map" name="page" value="{{ events.next_page_number }}">Далее</button>{% endif %}{% endif %}
+    </div>
+  {% endif %}
+  {% endif %}
+  {% if not version %}
+  {% if save_proof %}<button class="btn btn-primary mb-3" form="map" name="action" value="save">Сохранить версию в проекте</button>{% endif %}
+  <p class="small">Проверка временная. После изменений подтвердите столбцы ещё раз.</p>
+  {% if unavailable %}<p class="vote-hint">{{ unavailable }}</p>{% endif %}
+  {% if proof and not result %}
+    <div class="vote-hint mb-3">
+      {% if not version %}{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}{% endif %}
+  <h2>Президентские выборы · 12.0-D</h2>
+      <p>Проверим полный профиль кандидатов. Для отбора и проверки устойчивости сохраните версию и запустите основной расчёт.</p>
+      <button form="map" class="btn btn-primary" name="action" value="control">Рассчитать полный контроль</button>
+    </div>
+  {% endif %}
+  <a href="#map">Исправить сопоставление</a>
+  {% endif %}
+</section>

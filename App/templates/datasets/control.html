@@ -1,0 +1,27 @@
+<section class="vote-box mb-4" aria-label="Результат полного контроля">
+  <small>12.0-D · Президентские выборы · {{ campaign.year }} · {{ campaign.region }}</small>
+  <h2 class="mt-2">Полный профиль · {{ report.accepted|length }} УИК</h2>
+  <p>{{ filename }} · {{ campaign.name }} · исходных позиций {{ report.accepted.0.counts|length }} · блоков {{ report.accepted.0.counts|length }} · независимая размерность {{ report.accepted.0.counts|length|add:"-1" }}</p>
+  <div class="vote-hint mb-3">
+    <strong>{% if result.chosen.alg == "hierarchy" %}Иерархическая кластеризация{% else %}Метод медоидов{% endif %} · Групп выбрано {{ result.chosen.k }}</strong>
+    <div>Размеры групп в УИК</div>
+    <div class="fs-4 fw-semibold">{% if sizes %}{{ sizes|join:" · " }}{% else %}{% for g in result.geometry.groups %}{{ g.size }}{% if not forloop.last %} · {% endif %}{% endfor %}{% endif %}</div>
+  </div>
+  {% if unsupported %}<p class="alert alert-warning">Ни одна настройка не прошла фильтр поддержки. Показан резервный выбор.</p>{% endif %}
+  <p>Сопоставлено настроек — {{ result.grid|length }}. {% if result.reason == "separated" %}Выбраны хорошо разделённые группы.{% elif "compromise" in result.reason %}Целевой охват не достигнут. Среди настроек с близким охватом C20 выбрано простое разбиение с близким к минимуму Q95.{% else %}Выбор по защищённому охвату.{% endif %} Правило {{ result.reason }}.</p>
+  <dl class="row">
+    <dt class="col-md-4">Однородность групп</dt>
+    <dd class="col-md-8">Q95 = {{ result.chosen.q|floatformat:6 }} · Защищённый охват C10 = {{ coverage|floatformat:2 }} %</dd>
+    <dt class="col-md-4">Средний силуэт</dt><dd class="col-md-8">{{ result.chosen.sil|floatformat:4 }}</dd>
+    <dt class="col-md-4">Внутренняя устойчивость</dt>
+    <dd class="col-md-8">ARI по 3 повторам каждого типа · H = {{ result.chosen.H|floatformat:4 }} · M = {{ result.chosen.M|floatformat:4 }}</dd>
+  </dl>
+  <p class="small">Q95 — 95-й процентиль расстояний TV внутри групп. C10 — доля УИК в группах с верхней границей Q95 до 0,10. H — выборка без возвращения, M — мультиномиальная выборка.</p>
+  <p>Высокая однородность сама по себе не подтверждает содержательность или устойчивость разбиения. Это контроль полного состава. {% if not proposal %}Результата отбора a18d560b пока нет. {% endif %}Этот контроль сам по себе не оценивает внешнюю надёжность назначений.</p>
+  {% if job %}<p>Строки медоидов · {{ centers|join:", " }}</p>{% else %}<details><summary>Назначения УИК и центры</summary>
+    <p class="mt-2">Строки центров в порядке групп · {{ centers|join:", " }}</p>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Строка</th><th>УИК</th><th>Группа</th></tr></thead>
+      <tbody>{% for row,g in assignments %}<tr><td>{{ row.line }}</td><td>{{ row.label }}</td><td>{{ g }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>{% endif %}
+</section>

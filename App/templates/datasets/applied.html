@@ -1,0 +1,8 @@
+<section class="vote-box">
+<h2>Применение без переобучения</h2>
+<p><a href="{% url 'projects:vote_job' project.uuid job.request_data.parent %}">Исходная модель</a> · {{ job.request_data.model_schema }} · {{ applied.mask }} · {{ filename }}</p>
+<p>Позиций {{ report.accepted.0.counts|length }} · независимая размерность {{ applied_dim }} · применён {{ applied.mask }}</p>
+<p>{% if applied.training %}Контрольный проход по обучающей версии.{% else %}Новые строки. Надёжность и ошибка восстановления не оценивались.{% endif %}</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Строка</th><th>УИК</th><th>Группа</th>{% if applied.coordinates %}<th>G3</th><th>Восстановленные доли в порядке модели</th>{% endif %}</tr></thead>
+<tbody>{% for row,y,z,p in applied_rows %}<tr><td>{{ row.line }}</td><td>{{ row.label }}</td><td>{{ y }}</td>{% if applied.coordinates %}<td>Осей {{ z|length }} · {% for v in z %}{{ v|floatformat:6 }} {% empty %}Нет осей{% endfor %}</td><td>{% for v in p %}{{ v|floatformat:5 }} {% endfor %}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+{% if applied_rows.has_previous %}<a href="?page={{ applied_rows.previous_page_number }}">Назад</a>{% endif %} {{ applied_rows.number }} / {{ applied_rows.paginator.num_pages }} {% if applied_rows.has_next %}<a href="?page={{ applied_rows.next_page_number }}">Далее</a>{% endif %}</section>

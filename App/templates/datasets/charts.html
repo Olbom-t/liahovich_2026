@@ -1,0 +1,20 @@
+<section class="vote-box mb-4" aria-labelledby="chart-title">
+  <h2 id="chart-title">Профили групп</h2>
+  <p>Рабочий состав · {% if tree %}{{ tree.mask }}{% elif strict %}{{ strict.mask }}{% else %}FULL{% endif %}.
+    Каждая УИК имеет одинаковый вес. Доли рассчитаны по всем позициям бюллетеня.</p>
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <h3 class="h5">Размеры групп</h3>
+      <div id="vote-sizes" role="img" aria-label="Число УИК в каждой группе"></div>
+    </div>
+    <div class="col-lg-7">
+      <h3 class="h5">Средние доли голосов</h3>
+      <div id="vote-means" role="img" aria-label="Средняя доля каждой позиции по группам в процентах"></div>
+    </div>
+  </div>
+  <p id="chart-fallback" class="small">Все значения доступны в таблице средних профилей ниже.</p>
+  <details><summary>Позиции бюллетеня · {{ positions|length }}</summary>
+    <ol class="mt-2">{% for name in positions %}<li>{{ name }}</li>{% endfor %}</ol>
+  </details>
+  {{ chart|json_script:"vote-chart-data" }}
+</section>

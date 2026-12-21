@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Запуск {{ job.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'projects:vote_version' project.uuid job.version.uuid %}">← Версия данных и повторный запуск</a>
+<div class="page-head mt-3">
+  <div>
+    <h1>Запуск {{ job.pk }} · {{ job.get_state_display }}</h1>
+    <p class="text-muted mt-2 mb-0">{{ filename }} · {{ campaign.region }} · {{ campaign.year }} · {{ report.accepted|length }} УИК</p>
+  </div>
+  {% if can_export %}<a class="btn btn-primary" href="{% url 'projects:vote_xlsx' project.uuid job.uuid %}">Скачать XLSX · все {{ report.accepted|length }} УИК</a>{% endif %}
+</div>
+{% if can_export %}
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a class="btn btn-outline-primary" href="{% url 'projects:vote_compare' project.uuid job.uuid %}">Сравнить с другим запуском</a>
+  {% if chart and not held_proposal %}<a class="btn btn-outline-primary" href="{% url 'projects:vote_apply' project.uuid job.uuid %}">Применить модель к УИК</a>{% endif %}
+  {% if chart and profiles %}<a class="btn btn-light" href="#chart-title">Графики ↓</a>{% endif %}
+  {% if result or tree or strict %}<a class="btn btn-light" href="#rows">Поиск УИК ↓</a>{% endif %}
+</div>
+{% endif %}
+{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}
+{% if notice and campaign.branch == "president" %}<p>CM1.2-D неприменим. Рабочий состав FULL.</p>{% endif %}
+{% if active or job.error %}<section class="vote-hint mb-4">
+<div aria-live="polite">{{ job.stage }} · Шаг {{ job.progress }}</div>
+{% if job.error %}<strong role="alert">{{ job.error }}</strong>{% endif %}
+{% if active %}
+{% if job.state == "queued" %}<p>Если очередь не движется, запустите python manage.py vote_worker.</p>{% endif %}
+{% if job.state == "stopping" %}<p>Ожидание окончания текущей операции.</p>
+{% else %}
+<form method="post" class="mt-2" action="{% url 'projects:vote_cancel' project.uuid job.uuid %}">{% csrf_token %}
+<button class="btn btn-outline-danger">Отменить расчёт</button></form>
+{% endif %}
+<a href="{{ request.path }}">Обновить статус</a>
+{% endif %}
+</section>{% endif %}
+{% if applied %}{% include "datasets/applied.html" %}{% endif %}
+{% if proposal %}{% include "datasets/proposal.html" %}
+{% elif result and job.request_data.operation == "president" %}<p>Полный контроль сохранён. Отбор не завершён, применяется FULL.</p>{% endif %}
+{% if job.request_data.operation == "verify" or job.request_data.operation == "holdout" %}{% include "datasets/strict.html" %}{% endif %}
+{% if result %}{% include "datasets/control.html" %}{% endif %}
+{% if tree %}{% include "datasets/tree.html" %}{% endif %}
+{% if research %}{% include "datasets/research.html" %}{% endif %}
+{% if actions or check_title %}{% include "datasets/checks.html" %}{% endif %}
+{% if chart and profiles %}{% include "datasets/charts.html" %}{% endif %}
+{% if result or tree or strict %}{% include "datasets/assignments.html" %}{% endif %}
+{% endblock %}
+{% block extra_js %}{% if chart and profiles %}<script src="{% static 'vote-charts.js' %}"></script>{% endif %}{% if active %}<script src="{% static 'vote-status.js' %}"></script>{% endif %}{% endblock %}

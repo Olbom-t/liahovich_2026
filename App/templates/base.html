@@ -1,0 +1,56 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Кластерный анализ УИК{% endblock %}</title>
+  <link href="{% static 'vendor/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'app.css' %}" rel="stylesheet">
+  <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script src="{% static 'vendor/plotly.min.js' %}"></script>
+</head>
+<body class="vote-app {% block body_class %}{% endblock %}">
+{% block chrome %}
+<nav class="navbar navbar-expand-md app-nav" data-bs-theme="dark" aria-label="Основное меню">
+  <div class="container">
+    <a class="navbar-brand" href="{% url 'projects:dashboard' %}">
+      {% include "includes/mark.html" %}
+      <span class="brand-text">Анализ УИК</span>
+    </a>
+    {% if user.is_authenticated %}
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#appNav" aria-label="Меню" aria-controls="appNav" aria-expanded="false">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="appNav">
+      <div class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+        <a class="nav-link" href="{% url 'projects:dashboard' %}">Проекты</a>
+        {% if user_is_admin %}
+        <a class="nav-link" href="{% url 'accounts:users' %}">Пользователи</a>
+        {% endif %}
+        <span class="navbar-text user-chip">{{ user.username }} · {{ user.get_role_display }}</span>
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button class="btn btn-ghost btn-sm">Выйти</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</nav>
+<main class="container page-shell">
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+  {% if project and request.resolver_match.url_name != 'detail' and request.resolver_match.url_name != 'votes' and request.resolver_match.url_name != 'vote_version' and request.resolver_match.url_name != 'vote_versions' %}
+  <a class="project-return" href="{% url 'projects:detail' project.uuid %}">{{ project.name }}</a><span class="trail-separator" aria-hidden="true">/</span>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% endblock %}
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

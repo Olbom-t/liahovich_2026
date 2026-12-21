@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Ошибка запроса{% endblock %}
+{% block content %}
+<div class="surface">
+  <p class="page-kicker">Ошибка</p>
+  <h1 class="h3 mb-0">400 — некорректный запрос</h1>
+  <a class="btn btn-primary mt-4" href="{% url 'projects:dashboard' %}">К проектам</a>
+</div>
+{% endblock %}
