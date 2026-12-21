@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<p class="page-kicker">Администрирование</p>
+<h1 class="h3 mb-3">Пользователи</h1>
+<form method="post" class="surface mb-4">
+  {% csrf_token %}
+  {% include "includes/form_fields.html" %}
+  <button class="btn btn-primary">Создать</button>
+</form>
+<div class="surface">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Логин</th><th>Роль</th><th>Активен</th></tr></thead>
+    <tbody>
+    {% for item in users %}
+      <tr><td>{{ item.username }}</td><td>{{ item.get_role_display }}</td><td>{{ item.is_active|yesno:"да,нет" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

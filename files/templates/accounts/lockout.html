@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Блокировка входа{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block chrome %}
+<div class="auth-form-wrap">
+  <div class="auth-card">
+    <h2>Вход заблокирован</h2>
+    <p class="auth-hint mb-0">Слишком много неудачных попыток. Повторите позже.</p>
+  </div>
+</div>
+{% endblock %}

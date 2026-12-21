@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Аудит{% endblock %}
+{% block content %}
+<p class="page-kicker">Журнал</p>
+<h1 class="h3">Аудит проекта {{ project.name }}</h1>
+<div class="surface table-responsive"><table class="table mb-0">
+  <thead><tr><th>Время</th><th>Пользователь</th><th>Действие</th><th>Объект</th></tr></thead>
+  <tbody>
+  {% for event in events %}
+    <tr>
+      <td>{{ event.created_at }}</td>
+      <td>{{ event.actor }}</td>
+      <td>{{ event.action }}</td>
+      <td class="small">{{ event.object_uuid }}</td>
+    </tr>
+  {% empty %}<tr><td colspan="4">Действий пока нет.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

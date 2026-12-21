@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Участники{% endblock %}
+{% block content %}
+<p class="page-kicker">Проект</p>
+<h1 class="h3 mb-3">Участники проекта «{{ project.name }}»</h1>
+<form method="post" class="surface mb-4">
+  {% csrf_token %}
+  {% include "includes/form_fields.html" %}
+  <button class="btn btn-primary">Сохранить роль</button>
+</form>
+<div class="surface">
+  <table class="table mb-0">
+    <thead><tr><th>Пользователь</th><th>Роль</th><th></th></tr></thead>
+    <tbody>
+    {% for item in memberships %}
+      <tr>
+        <td>{{ item.user.username }}</td>
+        <td>{{ item.get_role_display }}</td>
+        <td>
+          <form method="post" action="{% url 'projects:member_delete' project.uuid item.id %}">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-outline-danger">Удалить</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
