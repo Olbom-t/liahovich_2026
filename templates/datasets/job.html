@@ -7,6 +7,8 @@
 <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-2"><h1 class="my-3">Запуск {{ job.pk }} · {{ job.get_state_display }}</h1>
 {% if can_export %}<a class="btn btn-primary" href="{% url 'projects:vote_xlsx' project.uuid job.uuid %}">Скачать XLSX · все {{ report.accepted|length }} УИК</a>{% endif %}</div>
 <a class="btn btn-outline-primary mb-3" href="{% url 'projects:vote_compare' project.uuid job.uuid %}">Сравнить с другим запуском</a>
+{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}
+{% if notice and campaign.branch == "president" %}<p>CM1.2-D неприменим. Рабочий состав FULL.</p>{% endif %}
 <section class="vote-hint mb-4">
 <div aria-live="polite">{{ job.stage }} · Шаг {{ job.progress }}</div>
 {% if job.error %}<strong role="alert">{{ job.error }}</strong>{% endif %}
@@ -20,12 +22,12 @@
 <a href="{{ request.path }}">Обновить статус</a>
 {% endif %}
 </section>
-{% if can_export and chart %}<a class="btn btn-outline-primary mb-3" href="{% url 'projects:vote_apply' project.uuid job.uuid %}">Применить модель к УИК</a>{% endif %}
+{% if can_export and chart and not held_proposal %}<a class="btn btn-outline-primary mb-3" href="{% url 'projects:vote_apply' project.uuid job.uuid %}">Применить модель к УИК</a>{% endif %}
 {% if applied %}{% include "datasets/applied.html" %}{% endif %}
 {% if actions or check_title %}{% include "datasets/checks.html" %}{% endif %}
 {% if proposal %}{% include "datasets/proposal.html" %}
 {% elif result and job.request_data.operation == "president" %}<p>Полный контроль сохранён. Отбор не завершён, применяется FULL.</p>{% endif %}
-{% if job.request_data.operation == "verify" %}{% include "datasets/strict.html" %}{% endif %}
+{% if job.request_data.operation == "verify" or job.request_data.operation == "holdout" %}{% include "datasets/strict.html" %}{% endif %}
 {% if result %}{% include "datasets/control.html" %}{% endif %}
 {% if tree %}{% include "datasets/tree.html" %}{% endif %}
 {% if research %}{% include "datasets/research.html" %}{% endif %}

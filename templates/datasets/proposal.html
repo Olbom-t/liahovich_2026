@@ -1,16 +1,16 @@
 <section class="vote-box mb-4" aria-label="Результат отбора">
 <h2>Отбор a18d560b · рабочий состав FULL</h2>
-<p>Применён полный профиль четырёх кандидатов. Результат CM1.2-D сохраняется в отдельном запуске.</p>
+{% if not notice %}<p>Применён полный профиль четырёх кандидатов. Результат CM1.2-D сохраняется в отдельном запуске.</p>{% endif %}
 {% if checks %}
 <ul>{% for check in checks %}<li><a href="{% url 'projects:vote_job' project.uuid check.uuid %}">Проверка {{ check.pk }} · {{ check.get_state_display }}</a></li>{% endfor %}</ul>
-{% else %}<p>Строгая проверка CM1.2-D не проводилась.</p>{% endif %}
+{% elif notice %}<p>Описательная проверка 12+12 не запускалась.</p>{% else %}<p>Строгая проверка CM1.2-D не проводилась.</p>{% endif %}
 {% if proposal.mask == "FULL" %}
 <p>По рангам также выбран полный состав.</p>
 {% else %}
 <p><strong>Предложение для проверки</strong> · {{ proposal.mask }} · блоков {{ blocks|length }} · независимая размерность {{ proposal.chosen.dim }}</p>
 <ol>{% for block in blocks %}<li>{{ block }}</li>{% endfor %}</ol>
 {% if omitted %}<p>Пропущены в предложении · {{ omitted|join:", " }}. Знаменатель сохранён.</p>{% endif %}
-<p>Ранги определяют предложение. До подтверждения сокращения рабочие назначения остаются прежними.</p>
+<p>Ранги определяют предложение. Рабочие назначения определяются полным контролем.</p>
 {% endif %}
 <p>Измерено составов с учётом FULL — {{ proposal.candidates|length }}. Использованы первые 4 повтора H и 4 повтора M. Для каждого повтора настройки определялись заново на полном профиле.</p>
 <details><summary>Сравнение составов</summary>
@@ -32,7 +32,8 @@
 </section>
 <form class="vote-hint mb-4" method="post" action="{% url 'projects:vote_start' project.uuid job.version.uuid %}">
   {% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}"><input type="hidden" name="parent" value="{{ job.uuid }}">
+  {% if notice %}<button class="btn btn-outline-primary" name="operation" value="holdout">Описательная проверка 12+12 без изменения FULL</button>{% else %}
   <h2>Расширенная проверка</h2>
   <p>Отдельное длительное задание. Сначала 12+12 отложенных повторов, затем внутренняя проверка CM1.2-D. При наличии номинации потребуются ещё 16+16 полных перевыборов. Можно отменить, сохранив исходный результат.</p>
-  <button class="btn btn-outline-primary" name="operation" value="verify">Запустить расширенную проверку</button>
+  <button class="btn btn-outline-primary" name="operation" value="verify">Запустить расширенную проверку</button>{% endif %}
 </form>

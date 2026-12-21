@@ -5,12 +5,16 @@ import numpy as np
 from apps.analytics.vote_jobs import CHECKS, State
 from apps.datasets.versions import verified
 from apps.reports.vote_results import VoteResults
+from ballot.distance import rank
 from ballot.stability import adjusted_rand
+from ballot.tree_bank import blocks_for
+from ballot.widths import EXPERIMENTAL, NOTICE
 
 TITLES = {
     **CHECKS,
     "control": "Полный контроль",
     "president": "Первичный отбор",
+    "holdout": "Описательная проверка 12+12",
     "verify": "Строгая проверка",
     "duma": "Дерево и G3",
     "apply": "Применение модели",
@@ -22,6 +26,7 @@ def describe_job(job):
     op = job.request_data["operation"]
     record = dict(
         job=job,
+        notice=NOTICE if len(data["mapping"]["votes"]) in EXPERIMENTAL[data["campaign"]["branch"]] else "",
         operation=TITLES[op],
         campaign=data["campaign"],
         n=len(data["report"]["accepted"]),
@@ -40,11 +45,15 @@ def describe_job(job):
             scores=r["chosen"],
             labels=r["labels"],
             reason=r.get("outcome", r.get("reason")),
-            proposal=view.parts.get("proposal", {}).get("mask"),
+            proposal=(view.comparison()[1] or {}).get("mask"),
+            axes=[len(model["eig"]) for model in view.parts.get("coordinates", {}).get("models", [])],
         )
     elif op == "apply":
         r = view.parts[op]
-        record.update(mask=r["mask"], k=r["k"], labels=r["labels"])
+        m = len(view.positions)
+        record.update(mask=r["mask"], k=r["k"], labels=r["labels"], dim=rank(blocks_for(r["mask"], m), m))
+        if "coordinates" in r:
+            record["axes_used"] = sorted({len(z) for z in r["coordinates"]})
     elif op == "ha":
         record.update(stability=view.parts[op]["summary"])
     else:

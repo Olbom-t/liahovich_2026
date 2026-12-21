@@ -25,7 +25,7 @@
 <p>Защита пар, однородности и отдельных УИК предшествует последовательной проверке. NI обозначает неухудшение, harm — ущерб, uncertain — недостаточность доказательств.</p>
 <ul>{% for mask,row in strict.internal.items %}<li>{{ mask }} · {% if row.failures %}{{ row.failures }}{% else %}{{ row.test }} · повторов на модель {{ row.R }}{% endif %}</li>{% endfor %}</ul></details>
 </section>
-{% else %}<p>Итогового решения нет. В первичном анализе продолжает действовать полный состав.</p>{% endif %}
+{% elif held_proposal %}<p>Описательная проверка завершена. Рекомендация {{ held_proposal.mask }}, применён FULL. Независимая размерность {{ positions|length|add:"-1" }}.</p>{% else %}<p>Итогового решения нет. В первичном анализе продолжает действовать полный состав.</p>{% endif %}
 {% if holdout %}
 <details class="vote-box mb-4">
 <summary>Проверка в исходном банке · 12+12 повторов</summary>

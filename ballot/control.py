@@ -9,6 +9,7 @@ from scipy.spatial.distance import squareform
 from ballot.distance import canonical, tv
 from ballot.metrics import Geometry, describe
 from ballot.stability import adjusted_rand, draw
+from ballot.widths import require
 
 GRID = (2, 3, 4, 5, 6, 8, 12, 20, 32, 50, 80)
 
@@ -125,8 +126,7 @@ def fits(d, only=None):
 
 def full_control(counts, names, *, progress=None):
     x, order = canonical(counts, names)
-    if x.shape[1] != 4:
-        raise ValueError("Полный контроль доступен для четырёх кандидатов.")
+    require("president", x.shape[1])
     return evaluate(counts, x, order, None, progress)
 
 

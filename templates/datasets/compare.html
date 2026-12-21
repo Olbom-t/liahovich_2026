@@ -20,6 +20,7 @@
 {% for c in columns %}
 <div class="col-md-6"><section class="vote-box text-break">
 <h2><a href="{% url 'projects:vote_job' project.uuid c.job.uuid %}">{{ c.job.pk }} · {{ c.operation }}</a></h2>
+{% if c.notice %}<p class="alert alert-warning">{{ c.notice }}</p>{% if c.campaign.branch == "president" %}<p>CM1.2-D неприменим. Рабочий состав FULL.</p>{% endif %}{% endif %}<p>Позиций {{ c.positions|length }}{% if c.axes_used %} · Число осей G3 у назначенных УИК {{ c.axes_used|join:", " }}{% endif %}{% if c.axes %} · Осей G3 по группам {{ c.axes|join:", " }}{% endif %}</p>
 <p>{{ c.job.get_state_display }} · {{ c.campaign.name }} · {{ c.campaign.year }} · {{ c.campaign.region }} · {{ c.n }} УИК</p>
 <p>{{ c.job.version.filename }} · {{ c.job.version.uuid }}</p>
 <p>{{ c.job.request_data.protocol }} · ID семян {{ c.job.request_data.seed_id }}</p>

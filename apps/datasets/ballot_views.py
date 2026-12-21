@@ -18,6 +18,7 @@ from apps.projects.models import ProjectMembership
 from ballot.schema import BRANCHES, Campaign, Mapping
 from ballot.tables import SEPARATORS, TableError, read_table
 from ballot.validation import check_map, validate
+from ballot.widths import EXPERIMENTAL, NOTICE
 
 from .models import VoteVersion
 from .versions import save_version, verified
@@ -156,6 +157,8 @@ def preview(request, ctx):
     if action in ("check", "control", "save") or "page" in post:
         ctx["campaign"], ctx["mapping"] = confirmed(cols, post)
         report = validate(table, ctx["mapping"], ctx["campaign"].branch)
+        if len(ctx["mapping"].votes) in EXPERIMENTAL[ctx["campaign"].branch]:
+            ctx["notice"] = NOTICE
         ctx.update(report=report, events=Paginator(report.issues, 50).get_page(post.get("page")))
         if report.valid:
             proof = repr(
@@ -211,6 +214,7 @@ def versions(request, project_uuid, version_uuid=None):
             return render(request, "datasets/versions.html", dict(ctx, problem=str(exc)), status=409)
         ctx.update(
             request_id=uuid4(),
+            notice=NOTICE if len(data["mapping"]["votes"]) in EXPERIMENTAL[data["campaign"]["branch"]] else "",
             runnable=data["report"]["eligible"] and all(sum(r["counts"]) < 10**9 for r in data["report"]["accepted"]),
             version=version,
             data=data,

@@ -3,7 +3,7 @@
 from apps.analytics.models import VoteJob
 from apps.datasets.versions import digest, verified
 from apps.reports.vote_results import VoteResults
-from ballot.application import SCHEMA, compatible
+from ballot.application import compatible, metadata
 
 
 def load_model(job):
@@ -14,7 +14,7 @@ def load_model(job):
         view.comparison()
     source = view.active
     model = dict(
-        schema=SCHEMA,
+        **metadata(view.data["campaign"]["branch"], len(view.positions)),
         job=str(job.uuid),
         version=str(job.version.uuid),
         input_sha=job.version.input_sha,
@@ -31,6 +31,7 @@ def load_model(job):
         if "strict" not in view.parts and source["mask"] != "FULL":
             raise ValueError("Для сокращения требуется завершённый допуск.")
         model.update(centers=source["centers"], medoids=[view.rows[i]["counts"] for i in source["centers"]])
+    compatible(model, model["campaign"], view.positions)
     return model
 
 
@@ -40,7 +41,7 @@ def model_spec(parent, target):
     model = load_model(parent)
     data = verified(target)
     compatible(model, data["campaign"], [name for _, name in data["mapping"]["votes"]])
-    return dict(model_schema=SCHEMA, model_sha=digest(model), parent=str(parent.uuid))
+    return dict(model_schema=model["schema"], model_sha=digest(model), parent=str(parent.uuid))
 
 
 def checked_model(job):
@@ -52,6 +53,6 @@ def checked_model(job):
     if not parent:
         raise ValueError("Не найдена модель проекта.")
     model = load_model(parent)
-    if job.request_data.get("model_schema") != SCHEMA or digest(model) != job.request_data["model_sha"]:
+    if job.request_data.get("model_schema") != model["schema"] or digest(model) != job.request_data["model_sha"]:
         raise ValueError("Сохранённая модель изменилась.")
     return model

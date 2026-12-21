@@ -6,6 +6,7 @@ from apps.analytics.vote_jobs import State, read_results
 from apps.datasets.versions import verified
 from ballot.distance import rank
 from ballot.tree_bank import blocks_for
+from ballot.widths import EXPERIMENTAL, NOTICE
 
 
 class VoteResults:
@@ -16,7 +17,14 @@ class VoteResults:
         self.positions = [name for _, name in self.data["mapping"]["votes"]]
         self.parts = read_results(job)
         self.active = self.parts.get("strict") or self.parts.get("tree") or self.parts.get("full")
+        self.experimental = len(self.positions) in EXPERIMENTAL[self.data["campaign"]["branch"]]
+        self.notice = NOTICE if self.experimental else ""
+        if self.job.request_data["operation"] == "holdout" and "holdout" in self.parts:
+            self.active, _ = self.comparison()
         self.profiles = []
+        if "apply" in self.parts:
+            self.blocks = blocks_for(self.parts["apply"]["mask"], len(self.positions))
+            self.dimension = rank(self.blocks, len(self.positions))
         if not self.active:
             return
         result = self.active
@@ -52,7 +60,7 @@ class VoteResults:
 
     def comparison(self):
         """For a separate decision use only the parent explicitly recorded in this job."""
-        if "strict" in self.parts:
+        if "strict" in self.parts or self.job.request_data["operation"] == "holdout":
             spec = self.job.request_data
             parent = self.job.version.jobs.filter(uuid=spec["parent"], state=State.DONE).first()
             if (

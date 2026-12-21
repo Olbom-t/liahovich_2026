@@ -22,7 +22,7 @@ def build(reference, wheels):
     payload = {}
     with ZipFile(BytesIO(git("archive", "--format=zip", revision))) as repo:
         for path in repo.namelist():
-            if not path.endswith("/"):
+            if not path.endswith("/") and not path.startswith(".github/"):
                 payload[path] = repo.read(path)
     payload["T32-build.txt"] = (revision + "\n").encode()
     for case in selected().values():

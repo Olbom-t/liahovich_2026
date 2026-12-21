@@ -292,3 +292,42 @@ def test_position_effects():
         "Исключение улучшает отдельные метрики",
         "Информативна по C10",
     ]
+
+
+def test_parallel_worker_matches_serial(version, analyst):
+    from scripts.t32.evidence import fingerprint
+
+    from apps.analytics.local_worker import run_next
+    from apps.analytics.vote_jobs import read_part
+
+    def execute(parallel):
+        job = submit(version, analyst, uuid4(), "president")
+        assert run_next(parallel_replays=parallel)
+        job.refresh_from_db()
+        assert job.state == State.DONE, job.error
+        parts = {p.phase: read_part(p)["content"] for p in job.parts.all()}
+        assert parts["proposal"]["applied"] == "FULL"
+        return fingerprint(parts)
+
+    assert execute(True) == execute(False)
+
+
+@pytest.mark.parametrize("args,expected", [([], False), (["--parallel-replays"], True)])
+def test_worker_parallel_switch(args, expected, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from django.core.management import call_command
+
+    from apps.analytics.management.commands import vote_worker
+
+    run = Mock(return_value=False)
+    monkeypatch.setattr(vote_worker, "run_next", run)
+    monkeypatch.setattr(vote_worker, "recover", lambda: None)
+    monkeypatch.setattr(vote_worker, "close_old_connections", lambda: None)
+    monkeypatch.setattr(
+        vote_worker.settings,
+        "DATABASES",
+        {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": str(tmp_path / "test.sqlite3")}},
+    )
+    call_command("vote_worker", "--once", *args)
+    run.assert_called_once_with(parallel_replays=expected)

@@ -4,13 +4,15 @@ import numpy as np
 
 from ballot.distance import aggregate, checked, rank
 from ballot.tree import route
+from ballot.widths import require
 
 
-def matrix(blocks):
-    rank(blocks, 14)
-    if sum(blocks) != 16383:
+def matrix(blocks, m=14):
+    require("duma", m)
+    rank(blocks, m)
+    if sum(blocks) != (1 << m) - 1:
         raise ValueError("Блоки не покрывают бюллетень.")
-    return ((np.asarray(blocks)[:, None] >> np.arange(14)) & 1).astype(float)
+    return ((np.asarray(blocks)[:, None] >> np.arange(m)) & 1).astype(float)
 
 
 def simplex(values):
@@ -22,7 +24,7 @@ def simplex(values):
 
 def signal(p, n):
     if len(p) < 2:
-        return np.zeros((14, 14))
+        return np.zeros((p.shape[1], p.shape[1]))
     proxy = p.copy()
     single = n == 1
     proxy[single] = (p.sum(0) - p[single]) / (len(p) - 1)
@@ -34,13 +36,13 @@ def signal(p, n):
 
 def fit_local(x, blocks):
     x = checked(x)
-    if x.shape[1] != 14:
-        raise ValueError("Для G3 проверены 14 партий.")
+    m = x.shape[1]
+    require("duma", m)
     n = x.sum(1)
     p = x / n[:, None]
-    incidence = matrix(blocks)
+    incidence = matrix(blocks, m)
     normalized = incidence / np.sqrt(incidence.sum(1, keepdims=True))
-    projector = normalized.T @ normalized - 1 / 14
+    projector = normalized.T @ normalized - 1 / m
     eigen, basis = np.linalg.eigh(projector @ signal(p, n) @ projector)
     top = np.flatnonzero(eigen > 1e-14)[::-1][:3]
     axes = projector @ basis[:, top]
@@ -62,7 +64,7 @@ def fit_local(x, blocks):
 
 
 def encode(totals, model):
-    b = matrix(model["blocks"])
+    b = matrix(model["blocks"], len(model["mu"]))
     z = np.asarray(totals, float)
     if z.ndim != 2 or z.shape[1] != len(b) or not np.isfinite(z).all() or (z < 0).any() or (z.sum(1) <= 0).any():
         raise ValueError("Проверьте суммы голосов по блокам.")

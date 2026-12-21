@@ -10,6 +10,7 @@ from apps.common.access import require_project_role
 from apps.datasets.versions import digest, verified
 from apps.projects.models import ProjectMembership
 from ballot.strict import validate_decision
+from ballot.widths import ALGORITHM, EXPERIMENTAL, require
 
 from .models import VoteJob, VotePart
 
@@ -19,6 +20,7 @@ CHECKS = {"ha": "Устойчивость HA", "cv": "Восстановлени
 PHASES = {
     "apply": ("apply",),
     **{op: (op,) for op in CHECKS},
+    "holdout": ("holdout",),
     "verify": ("holdout", "strict"),
     "duma": ("tree", "coordinates"),
     "control": ("full",),
@@ -41,24 +43,42 @@ def get_job(user, project, job_uuid):
     return get_object_or_404(VoteJob.objects.select_related("version"), uuid=job_uuid, version__project=project)
 
 
-def submit(version, user, request_id, operation="control", seed_id=401, parent=None):
-    require_project_role(user, version.project, ProjectMembership.Role.ANALYST)
-    data = verified(version)
+def check_scope(data, operation, spec=None):
     branch = data["campaign"]["branch"]
+    m = len(data["mapping"]["votes"])
+    require(branch, m)
+    algorithm = ALGORITHM if m in EXPERIMENTAL[branch] else None
+    if spec is not None and spec.get("algorithm") != algorithm:
+        raise ValueError("Несовместимая версия алгоритма.")
+    if operation == "verify" and (branch != "president" or m != 4):
+        raise ValueError("CM1.2-D неприменим к этому бюллетеню.")
+    if operation == "holdout" and (branch != "president" or m == 4):
+        raise ValueError("Отдельная проверка 12+12 доступна только в экспериментальной президентской ветви.")
+
     if operation != "apply" and (
         operation not in PHASES
         or (operation != "ha" and branch != ("duma" if operation in ("duma", "cv", "cf") else "president"))
         or not data["report"]["eligible"]
     ):
         raise ValueError("Для этого массива расчёт недоступен.")
+    return algorithm
+
+
+def submit(version, user, request_id, operation="control", seed_id=401, parent=None):
+    require_project_role(user, version.project, ProjectMembership.Role.ANALYST)
+    data = verified(version)
+    branch = data["campaign"]["branch"]
+    algorithm = check_scope(data, operation)
     if operation != "apply" and any(sum(r["counts"]) >= 10**9 for r in data["report"]["accepted"]):
         raise ValueError("Превышено ограничение генератора NumPy.")
     spec = dict(protocol=PROTOCOL, operation=operation, seed_id=seed_id, input_sha=version.input_sha)
+    if algorithm:
+        spec["algorithm"] = algorithm
     if operation == "apply":
         from .saved_models import model_spec
 
         spec.update(model_spec(parent, version))
-    if operation in CHECKS or operation == "verify":
+    if operation in CHECKS or operation in ("verify", "holdout"):
         if (
             not parent
             or parent.version_id != version.pk
@@ -112,6 +132,7 @@ def read_part(part):
 def read_results(job):
     """Read only a valid prefix of this job, never bind a result by phase alone."""
     spec = job.request_data
+    check_scope(job.version.snapshot, spec.get("operation"), spec)
     phases = PHASES.get(spec.get("operation"))
     if not phases or spec.get("protocol") != PROTOCOL or spec.get("input_sha") != job.version.input_sha:
         raise ValueError("Другая версия задания.")
@@ -203,6 +224,7 @@ def validate_check(job, phase, content):
 
 
 def publish(job, phase, content):
+    check_scope(job.version.snapshot, job.request_data["operation"], job.request_data)
     phases = PHASES[job.request_data["operation"]]
     if phase not in phases:
         raise ValueError("Неизвестный этап.")

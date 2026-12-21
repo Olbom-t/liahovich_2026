@@ -117,6 +117,10 @@ def observed(y, z):
 
 
 def confirm(c, base, configs, multiplicity, progress=None):
+    if c is None and not configs:
+        return {}
+    if np.shape(c)[1:] != (4,):
+        raise ValueError("CM1.2-D применим только к четырём кандидатам.")
     active = dict(configs)
     history = {mask: [[], []] for mask in configs}
     results = {}

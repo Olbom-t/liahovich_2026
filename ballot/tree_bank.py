@@ -7,6 +7,7 @@ import numpy as np
 from ballot.control import evaluate
 from ballot.distance import canonical, rank, shares
 from ballot.selection import effects, encode, mask_key, nominate
+from ballot.widths import budgets, require
 
 VERSION = "tree-bank/1"
 
@@ -24,8 +25,7 @@ def complete(blocks, width):
 def expand(x, sources):
     p = shares(x)
     width = p.shape[1]
-    if width != 14:
-        raise ValueError("Для дерева проверены 14 партий.")
+    require("duma", width)
     atoms = blocks_for("FULL", width)
     bank = {}
 
@@ -39,7 +39,7 @@ def expand(x, sources):
         add(blocks_for(row["mask"], width), row["methods"])
     mass = np.argsort(-p.mean(0), kind="stable")
     variance = np.argsort(-p.var(0), kind="stable")
-    for r in (3, 6, 9, 12):
+    for r in budgets(width):
         for order, method in ((mass, "mass_now"), (variance, "variance_now")):
             add(tuple(atoms[j] for j in order[:r]), method)
     for a, b in combinations(mass[-4:], 2):
@@ -49,8 +49,7 @@ def expand(x, sources):
 
 def build(x, names, progress=None):
     canonical_x, order = canonical(x, names)
-    if canonical_x.shape[1] != 14:
-        raise ValueError("Ожидается бюллетень из 14 позиций.")
+    require("duma", canonical_x.shape[1])
     # Only the list of nominations is passed to the tree. The upstream winner is unused.
     ref = evaluate(x, canonical_x, order, None, progress)
     config = (ref.chosen["alg"], ref.chosen["k"])

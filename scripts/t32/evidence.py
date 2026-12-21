@@ -14,7 +14,7 @@ def fingerprint(parts):
     return sha256(json.dumps(stable, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def inspect(folder, uid, case, op, record, parent=None):
+def inspect(folder, uid, case, op, record, parent=None, *, uploaded_sha=None):
     with closing(sqlite3.connect((folder / "test.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
         row = db.execute(
             """SELECT j.id, j.state, j.request_data, v.source_sha, v.snapshot,
@@ -22,7 +22,7 @@ def inspect(folder, uid, case, op, record, parent=None):
             JOIN datasets_voteversion v ON v.id=j.version_id WHERE j.uuid=?""",
             (UUID(uid).hex,),
         ).fetchone()
-        if not row or row[1] != "done" or row[3] != case["sha256"]:
+        if not row or row[1] != "done" or row[3] != (uploaded_sha or case["sha256"]):
             raise ValueError("Нет завершённого задания этого входа")
         from datetime import datetime
 
@@ -43,6 +43,7 @@ def inspect(folder, uid, case, op, record, parent=None):
                 "SELECT phase,payload FROM analytics_votepart WHERE job_id=? ORDER BY id", (row[0],)
             )
         }
+    record["phase_s"] = {name: part["seconds"] for name, part in parts.items() if "seconds" in part}
     _, header, rows = source(case)
     accepted = data["report"]["accepted"]
     if (

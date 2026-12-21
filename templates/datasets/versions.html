@@ -17,6 +17,7 @@
 <div>SHA-256 нормализованного входа · {{ data.normalized_sha }}</div>
 <ol>{% for h in data.headers %}<li>{{ h|default:"Без заголовка" }} · {% if forloop.counter0 == mapping.precinct %}УИК{% elif forloop.counter0 == mapping.total %}Итого{% else %}{% for index,name in mapping.votes %}{% if index == forloop.parentloop.counter0 %}Позиция {{ forloop.counter }} · {{ name }}{% endif %}{% endfor %}{% endif %}</li>{% endfor %}</ol>
 </details>
+{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}
 {% if runnable %}
 <form class="vote-hint mb-3" method="post" action="{% url 'projects:vote_start' project.uuid version.uuid %}">
 {% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}">
@@ -29,7 +30,7 @@
 </form>
 {% endif %}
 {% for j in version.jobs.all %}
-<p><a href="{% url 'projects:vote_job' project.uuid j.uuid %}">Запуск {{ j.pk }} · {% if j.request_data.operation == "apply" %}Применение модели{% elif j.request_data.operation == "ha" %}Устойчивость HA{% elif j.request_data.operation == "cv" %}Восстановление CV{% elif j.request_data.operation == "cf" %}Восстановление CV и H/M{% elif j.request_data.operation == "verify" %}Строгая проверка{% elif j.request_data.operation == "president" %}Отбор a18d560b{% elif j.request_data.operation == "duma" %}Дерево и G3{% else %}Полный контроль{% endif %} · {{ j.created_at|date:"d.m.Y H:i:s" }} · {{ j.get_state_display }}</a></p>
+<p><a href="{% url 'projects:vote_job' project.uuid j.uuid %}">Запуск {{ j.pk }} · {% if j.request_data.operation == "apply" %}Применение модели{% elif j.request_data.operation == "ha" %}Устойчивость HA{% elif j.request_data.operation == "cv" %}Восстановление CV{% elif j.request_data.operation == "cf" %}Восстановление CV и H/M{% elif j.request_data.operation == "holdout" %}Описательная проверка 12+12{% elif j.request_data.operation == "verify" %}Строгая проверка{% elif j.request_data.operation == "president" %}Отбор a18d560b{% elif j.request_data.operation == "duma" %}Дерево и G3{% else %}Полный контроль{% endif %} · {{ j.created_at|date:"d.m.Y H:i:s" }} · {{ j.get_state_display }}</a></p>
 {% endfor %}
 {% include "datasets/ballot_report.html" %}
 {% else %}

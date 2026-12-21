@@ -53,7 +53,7 @@ def stream(x, names, parts, seed_id, h, rep, progress=None):
         mask = parts["proposal"]["mask"]
 
         def fit(m):
-            return fixed_fit(tv(raw, blocks_for(m, 4)), (cfg["alg"], cfg["k"]))[0]
+            return fixed_fit(tv(raw, blocks_for(m, raw.shape[1])), (cfg["alg"], cfg["k"]))[0]
 
         variants = {1: ("FULL", fit("FULL")), 2: (mask, fit(mask))}
         inner = None

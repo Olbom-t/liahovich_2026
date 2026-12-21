@@ -4,11 +4,11 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 
+from ballot import widths
 from ballot.schema import Mapping, Precinct
 from ballot.tables import Table
 
 MAX_TOTAL = 2147483647
-WIDTH = {"president": 4, "duma": 14}
 
 
 @dataclass(frozen=True)
@@ -165,14 +165,14 @@ def validate(table: Table, mapping: Mapping, branch: str) -> Report:
             "Для обучения нужно от 60 до 5 000 УИК. От 1 до 59 строк можно сохранить для применения модели.",
             "Внимание" if 0 < len(accepted) < 60 else "Ошибка",
         )
-    supported = len(mapping.votes) == WIDTH[branch]
+    supported = widths.supported(branch, len(mapping.votes))
     if not supported:
         add(
             table.header_line,
             None,
             str(len(mapping.votes)),
             "Ширина вне проверенной области",
-            f"Для этой ветви подтверждено позиций — {WIDTH[branch]}. Обучение недоступно.",
+            "Обучение для этой ширины недоступно. Разбор таблицы сохранён.",
             "Внимание",
         )
     return Report(

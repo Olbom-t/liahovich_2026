@@ -16,7 +16,8 @@
     plot_bgcolor: "#f6faff", separators: ", "
   };
   const options = {responsive: true, displayModeBar: false, displaylogo: false};
-  Plotly.newPlot("vote-sizes", [{
+  performance.mark("vote-start");
+  const bars = Plotly.newPlot("vote-sizes", [{
     type: "bar", x: groups, y: sizes, marker: {color: "#1761ba"},
     width: 0.68, text: groups.length <= 12 ? sizes.map(String) : undefined,
     textposition: "outside", textfont: {size: 11, color: "#174679"}, cliponaxis: false, name: "Число УИК", showlegend: true,
@@ -24,7 +25,7 @@
   }], {...shared, legend: {orientation: "h", y: 1.14},
       yaxis: {title: {text: "УИК"}, range: [0, Math.max(...sizes) * 1.14], fixedrange: true, gridcolor: "#dae6f4"}},
       options);
-  Plotly.newPlot("vote-means", [{
+  const heat = Plotly.newPlot("vote-means", [{
     type: "heatmap", x: groups, y: positions,
     z: positions.map(j => means.map(row => row[j - 1])),
     colorscale: [[0,"#eef6ff"], [0.25,"#8ac9f5"], [0.6,"#2372c7"], [1,"#103574"]],
@@ -33,4 +34,14 @@
     hovertemplate: "Группа %{x} · позиция %{y}<br>Средняя доля %{z:.2%}<extra></extra>"
   }], {...shared, yaxis: {title: {text: "Позиция"}, tickmode: "linear", dtick: 1,
       range: [positions.length + 0.5, 0.5], fixedrange: true}}, options);
+  Promise.all([bars, heat]).then(() => {
+    performance.mark("vote-charts");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      performance.mark("vote-frame");
+      data.dataset.timing = JSON.stringify([
+        performance.timeOrigin, performance.getEntriesByType("navigation")[0].responseEnd,
+        ...["vote-start", "vote-charts", "vote-frame"].map(n => performance.getEntriesByName(n)[0].startTime)
+      ]);
+    }));
+  });
 })();

@@ -52,6 +52,14 @@ def info(case, mode):
     )
 
 
+def check_baseline(stats, record):
+    if "baseline_fingerprint" in stats:
+        if record["calls"].get("president.parallel_replays") != 1:
+            raise ValueError("Не подтверждён параллельный расчёт.")
+        if record["fingerprint"] != stats["baseline_fingerprint"]:
+            raise ValueError("Результат отличается от последовательного запуска.")
+
+
 def run(folder, case, mode, stats):
     from playwright.sync_api import sync_playwright
 
@@ -89,6 +97,7 @@ def run(folder, case, mode, stats):
                 stats["runs"].append(record)
                 uid = launch(page, servers, folder, op, record, lambda: write(folder / f"report-{mode}.json", stats))
                 labels = inspect(folder, uid, case, op, record, parent)
+                check_baseline(stats, record)
                 exports.append((uid, record, labels))
                 if mode == "main" and record["total_s"] > 180:
                     stats["over_target"] = True
@@ -142,7 +151,7 @@ def cli():
         return
     if mode in ("serve", "_worker"):
         name = "manual" if mode == "serve" else args.case
-        if name not in ("manual", *(f"case-{i}" for i in cases)):
+        if name not in ("manual", "t07", "parallel-8", "parallel-15", *(f"case-{i}" for i in cases)):
             parser.error("Неверный каталог")
         folder = STORE / name
         configure(folder)

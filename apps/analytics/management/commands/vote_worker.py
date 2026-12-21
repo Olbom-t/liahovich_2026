@@ -34,6 +34,12 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--once", action="store_true", help="Выполнить не более одного задания и выйти")
 
+        parser.add_argument(
+            "--parallel-replays",
+            action="store_true",
+            help="Два процесса для повторов H/M основного президентского анализа",
+        )
+
     def handle(self, *args, **options):
         db = settings.DATABASES["default"]
         if db["ENGINE"] != "django.db.backends.sqlite3":
@@ -45,7 +51,7 @@ class Command(BaseCommand):
             try:
                 while True:
                     close_old_connections()
-                    ran = run_next()
+                    ran = run_next(parallel_replays=options["parallel_replays"])
                     if options["once"]:
                         break
                     if not ran:

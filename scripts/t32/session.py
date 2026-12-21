@@ -33,12 +33,17 @@ def process(folder, name, args):
 
 
 @contextmanager
-def services(folder):
+def services(folder, *, worker_args=None):
+    command = (
+        ["-m", "scripts.t32", "_worker", folder.name]
+        if worker_args is None
+        else ["manage.py", "vote_worker", *worker_args]
+    )
     with socket.socket() as test:
         if test.connect_ex(("127.0.0.1", PORT)) == 0:
             raise RuntimeError(f"Порт {PORT} занят. Закройте ручной сеанс T32 перед замером.")
     with (
-        process(folder, "worker", ["-m", "scripts.t32", "_worker", folder.name]) as w,
+        process(folder, "worker", command) as w,
         process(folder, "web", ["manage.py", "runserver", f"127.0.0.1:{PORT}", "--noreload"]) as s,
     ):
         for _ in range(300):

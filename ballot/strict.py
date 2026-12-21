@@ -12,6 +12,7 @@ from ballot.president import measurements, notify, replays
 from ballot.protection import epsilon
 from ballot.selection import effects, fixed_fit, mask_key, nominate, practical
 from ballot.stability import chance, data_draw, replay_seed
+from ballot.widths import admission_status
 
 SLACK = ("q", "c10", "sil", "bigq", "worst")
 
@@ -73,7 +74,7 @@ def verify_holdout(counts, names, control, proposal, seed_id, progress=None):
     labels, centers = baseline[winner["mask"]]
     if (
         proposal["applied"] != "FULL"
-        or proposal["admission"] != "not_checked"
+        or proposal["admission"] != admission_status(x.shape[1])
         or proposal["mask"] != winner["mask"]
         or proposal.get("chosen", winner) != winner
         or candidates != proposal["candidates"]
@@ -86,7 +87,13 @@ def verify_holdout(counts, names, control, proposal, seed_id, progress=None):
     return dict(trials=trials, **paired(candidates, decision, trials))
 
 
+def require_cm(x):
+    if x.shape[1] != 4:
+        raise ValueError("CM1.2-D применим только к четырём кандидатам.")
+
+
 def assess(x, names, control, progress=None):
+    require_cm(x)
     cfg = (control.chosen["alg"], control.chosen["k"])
     bank = nominate(x, effects(x, cfg, progress))
     return internal(x, names, control, bank, progress)
@@ -101,6 +108,7 @@ def assignment(x, control, assessment, mask):
 
 
 def external(x, names, base, original, seed_id, progress):
+    require_cm(x)
     records = []
     for model in MODELS:
         for j in range(16):
@@ -140,6 +148,7 @@ def external(x, names, base, original, seed_id, progress):
 
 def decide(counts, names, control, seed_id=401, progress=None):
     x = checked(counts, training=True)
+    require_cm(x)
     assessment = assess(x, names, control, progress)
     nominee = assessment["nomination"]
     status = "no_nomination"

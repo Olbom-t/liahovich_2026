@@ -1,4 +1,5 @@
 <section class="vote-box mb-4" aria-label="Результаты проверки">
+  {% if not version %}{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}{% endif %}
   <h2>{% if report.eligible %}Данные прошли проверку{% elif version or report.valid %}Таблица прочитана. Обучение недоступно{% else %}Нужно исправить данные{% endif %}</h2>
   <p>{{ campaign.name }} · {{ campaign.year }} · {{ campaign.region }} · {{ report.sheet }}</p>
   <dl class="row g-2 mb-3">
@@ -40,8 +41,9 @@
   {% if unavailable %}<p class="vote-hint">{{ unavailable }}</p>{% endif %}
   {% if proof and not result %}
     <div class="vote-hint mb-3">
-      <h2>Президентские выборы · 12.0-D</h2>
-      <p>Проверим полный профиль четырёх кандидатов. Для отбора и проверки устойчивости сохраните версию и запустите основной расчёт.</p>
+      {% if not version %}{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}{% endif %}
+  <h2>Президентские выборы · 12.0-D</h2>
+      <p>Проверим полный профиль кандидатов. Для отбора и проверки устойчивости сохраните версию и запустите основной расчёт.</p>
       <button form="map" class="btn btn-primary" name="action" value="control">Рассчитать полный контроль</button>
     </div>
   {% endif %}

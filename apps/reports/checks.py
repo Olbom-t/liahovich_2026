@@ -5,7 +5,7 @@ from io import BytesIO
 from openpyxl import Workbook
 
 from apps.analytics.vote_jobs import CHECKS
-from apps.reports.vote_xlsx import NA, SCORE, values
+from apps.reports.vote_xlsx import NA, SCORE, scope_rows, values
 
 
 def export_check(view):
@@ -25,6 +25,7 @@ def export_check(view):
         )
 
     common = [
+        *scope_rows(view),
         ("Проверка", CHECKS[op]),
         ("Версия данных", str(view.job.version.uuid)),
         ("Запуск", str(view.job.uuid)),
@@ -154,6 +155,7 @@ def export_applied(view):
     result = view.parts["apply"]
     fields = [("Строка", 14), ("УИК", 24), ("Группа", 14)]
     if "coordinates" in result:
+        fields.append(("Осей G3", 12))
         fields.extend([(f"G3 · {j}", 16, SCORE) for j in range(1, 4)])
         fields.extend([(view.positions[i], 20, "0.0000%") for i in result["order"]])
 
@@ -162,7 +164,7 @@ def export_applied(view):
             data = [row["line"], row["label"], result["labels"][i] + 1]
             if "coordinates" in result:
                 z = result["coordinates"][i]
-                data.extend([*z, *([NA] * (3 - len(z))), *result["reconstructed"][i]])
+                data.extend([len(z), *z, *([NA] * (3 - len(z))), *result["reconstructed"][i]])
             yield data
 
     values(book, "УИК", fields, rows())
@@ -171,6 +173,7 @@ def export_applied(view):
         "Паспорт",
         [("Поле", 30), ("Значение", 85)],
         [
+            *scope_rows(view),
             ("Режим", "Применение без переобучения"),
             ("Версия данных", str(view.job.version.uuid)),
             ("Запуск", str(view.job.uuid)),
@@ -178,6 +181,8 @@ def export_applied(view):
             ("Схема", spec["model_schema"]),
             ("SHA-256 модели", spec["model_sha"]),
             ("Маска", result["mask"]),
+            ("Позиций в бюллетене", len(view.positions)),
+            ("Независимая размерность", view.dimension),
             ("Обучающая версия", result["training"]),
             ("Доли", "Восстановление в порядке модели. Надёжность не оценивалась."),
         ],

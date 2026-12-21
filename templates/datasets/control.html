@@ -1,7 +1,7 @@
 <section class="vote-box mb-4" aria-label="Результат полного контроля">
   <small>12.0-D · Президентские выборы · {{ campaign.year }} · {{ campaign.region }}</small>
   <h2 class="mt-2">Полный профиль · {{ report.accepted|length }} УИК</h2>
-  <p>{{ filename }} · {{ campaign.name }} · 4 исходных признака · 4 блока · 3 независимые координаты</p>
+  <p>{{ filename }} · {{ campaign.name }} · исходных позиций {{ report.accepted.0.counts|length }} · блоков {{ report.accepted.0.counts|length }} · независимая размерность {{ report.accepted.0.counts|length|add:"-1" }}</p>
   <div class="vote-hint mb-3">
     <strong>{% if result.chosen.alg == "hierarchy" %}Иерархическая кластеризация{% else %}Метод медоидов{% endif %} · Групп выбрано {{ result.chosen.k }}</strong>
     <div>Размеры групп в УИК</div>

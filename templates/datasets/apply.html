@@ -4,7 +4,7 @@
 <a href="{% url 'projects:vote_job' project.uuid job.uuid %}">← Исходный запуск</a>
 <h1 class="my-3">Применение модели · {{ job.pk }}</h1>
 {% if problem %}<p role="alert" class="alert alert-warning">{{ problem }}</p>{% endif %}
-{% if model %}
+{% if model %}{% if model.notice %}<p class="alert alert-warning">{{ model.notice }}</p>{% endif %}
 <p>{{ model.campaign.name }} · {{ model.campaign.year }} · {{ model.campaign.region }} · состав {{ model.mask }}</p>
 <ol>{% for name in model.positions %}<li>{{ name }}</li>{% endfor %}</ol>
 <p>Выберите сохранённую версию этого проекта или <a href="{% url 'projects:votes' project.uuid %}">загрузите новые УИК</a>. Нужны все позиции, включая пропущенные в составе. Порядок будет восстановлен по названиям.</p>

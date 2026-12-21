@@ -27,7 +27,7 @@ def enqueue(request, project_uuid, version_uuid):
         operation = request.POST.get("operation", "control")
         parent = (
             get_job(request.user, project, UUID(request.POST.get("parent", "")))
-            if operation in CHECKS or operation == "verify"
+            if operation in CHECKS or operation in ("verify", "holdout")
             else None
         )
         job = submit(version, request.user, key, operation=operation, parent=parent)
@@ -58,7 +58,7 @@ def detail(request, project_uuid, job_uuid):
         view = VoteResults(job)
         data = view.data
         rows = data["report"]["accepted"]
-        ctx.update(campaign=data["campaign"], report=data["report"], filename=job.version.filename)
+        ctx.update(notice=view.notice, campaign=data["campaign"], report=data["report"], filename=job.version.filename)
         votes = data["mapping"]["votes"]
         op = job.request_data["operation"]
         if op == "apply" and "apply" in view.parts:
@@ -74,7 +74,10 @@ def detail(request, project_uuid, job_uuid):
                 )
             ]
             ctx.update(
-                applied=applied, applied_rows=Paginator(entries, 50).get_page(request.GET.get("page")), can_export=True
+                applied=applied,
+                applied_dim=view.dimension,
+                applied_rows=Paginator(entries, 50).get_page(request.GET.get("page")),
+                can_export=True,
             )
         if op in CHECKS:
             ctx.update(check_title=CHECKS[op], can_export=job.state == State.DONE, diagnostic=view.parts.get(op))
@@ -89,6 +92,8 @@ def detail(request, project_uuid, job_uuid):
         for phase, result in view.parts.items():
             if phase == "holdout":
                 ctx["holdout"] = result
+                if op == "holdout":
+                    ctx["held_proposal"] = view.comparison()[1]
             if phase == "strict":
                 blocks = view.blocks
                 ctx.update(
@@ -115,7 +120,7 @@ def detail(request, project_uuid, job_uuid):
                 ctx["dictionary"] = result
             if phase == "proposal":
                 ctx["checks"] = job.version.jobs.filter(
-                    request_data__parent=str(job.uuid), request_data__operation="verify"
+                    request_data__parent=str(job.uuid), request_data__operation__in=["verify", "holdout"]
                 )
                 mask = result["mask"]
                 context_blocks = (

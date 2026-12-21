@@ -24,6 +24,7 @@ from .vote_jobs import (
     VoteJob,
     abort,
     advance,
+    check_scope,
     claim,
     parent_results,
     publish,
@@ -36,7 +37,7 @@ def recover():
         abort(pk, "Исполнитель был прерван. Запустите расчёт повторно.")
 
 
-def run_next():
+def run_next(*, parallel_replays=False):
     pk = VoteJob.objects.filter(state=State.QUEUED).order_by("pk").values_list("pk", flat=True).first()
     if pk is None or not claim(pk):
         return False
@@ -54,6 +55,7 @@ def run_next():
         counts = [r["counts"] for r in data["report"]["accepted"]]
         names = [name for _, name in data["mapping"]["votes"]]
         op = job.request_data["operation"]
+        check_scope(data, op, job.request_data)
         if op == "apply":
             from ballot.application import apply_model
 
@@ -95,7 +97,7 @@ def run_next():
         progress("Полный профиль · начало")
         with threadpool_limits(limits=1):
             control = full_control(counts, names, progress=progress)
-            if job.request_data["operation"] == "verify":
+            if op in ("verify", "holdout"):
                 parent = VoteJob.objects.get(
                     version_id=job.version_id, uuid=job.request_data["parent"], state=State.DONE
                 )
@@ -125,6 +127,8 @@ def run_next():
                     seconds=monotonic() - start,
                 )
                 publish(job, "holdout", held)
+                if op == "holdout":
+                    return True
                 start = monotonic()
                 progress("Строгая проверка CM1.2-D")
                 decision = decide(counts, names, control, seed, progress)
@@ -155,7 +159,14 @@ def run_next():
             if job.request_data["operation"] == "president":
                 progress("Отбор a18d560b · подготовка")
                 start = monotonic()
-                result = recommend(counts, names, control, seed_id=job.request_data["seed_id"], progress=progress)
+                result = recommend(
+                    counts,
+                    names,
+                    control,
+                    seed_id=job.request_data["seed_id"],
+                    progress=progress,
+                    parallel=parallel_replays,
+                )
                 winner = next(row for row in result.decision if row["winner"])
                 progress("Сохранение предложения")
                 publish(

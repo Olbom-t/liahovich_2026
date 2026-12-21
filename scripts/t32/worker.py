@@ -45,7 +45,7 @@ def worker(folder):
     run = local.run_next
     publish = local.publish
 
-    def measured_job():
+    def measured_job(*, parallel_replays=False):
         timings = Stages()
         outcome = {}
 
@@ -57,7 +57,7 @@ def worker(folder):
         with ExitStack() as stack:
             for module, names in (
                 (local, ("full_control", "recommend", "dictionary", "verify_holdout", "decide")),
-                (president, ("effects", "nominate", "measurements", "replays")),
+                (president, ("effects", "nominate", "measurements", "replays", "parallel_replays")),
                 (duma, ("build", "select_tree")),
                 (strict, ("replays", "assess", "external")),
                 (ha, ("evaluate", "stream")),
@@ -67,10 +67,10 @@ def worker(folder):
                     key = f"{module.__name__.split('.')[-1]}.{name}"
                     stack.enter_context(patch.object(module, name, timings.wrap(getattr(module, name), key)))
             stack.enter_context(patch.object(local, "publish", timings.wrap(save, "publish")))
-            ran = run()
+            ran = run(parallel_replays=parallel_replays)
             if outcome:
                 write(folder / (outcome["job"] + ".json"), dict(**outcome, stages_s=timings.times, calls=timings.calls))
             return ran
 
     with patch.object(vote_worker, "run_next", measured_job):
-        call_command("vote_worker")
+        call_command("vote_worker", parallel_replays=folder.name.startswith("parallel-"))

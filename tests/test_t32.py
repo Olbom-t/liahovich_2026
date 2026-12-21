@@ -85,3 +85,52 @@ def test_stop_after_miss(tmp_path, monkeypatch):
     monkeypatch.setattr(batch, "STORE", tmp_path)
     with pytest.raises(SystemExit, match="успешно"):
         batch.batch("small", True)
+
+
+def test_parallel_evidence():
+    from scripts.t33 import baseline
+
+    case = common.selected()[8]
+    record = dict(seed=401, applied="FULL", reopened_and_export_checked=True, fingerprint="original")
+    report = dict(case=case, operation="main", status="over_180", build="488c6a5", runs=[record])
+    assert baseline(report, case) == record
+    with pytest.raises(ValueError):
+        baseline(report, common.selected()[15])
+    stats = dict(baseline_fingerprint="original")
+    with pytest.raises(ValueError, match="параллельный"):
+        runner.check_baseline(stats, dict(record, calls={}))
+    record["calls"] = {"president.parallel_replays": 1}
+    runner.check_baseline(stats, record)
+    with pytest.raises(ValueError, match="отличается"):
+        runner.check_baseline(stats, dict(record, fingerprint="changed"))
+
+
+def test_parallel_separate_report(tmp_path, monkeypatch):
+    from scripts import t33
+
+    src = tmp_path / "source"
+    out = tmp_path / "probe"
+    (src / "t32-input").mkdir(parents=True)
+    (src / "t32-input/8.csv").write_bytes(b"input")
+    case = dict(common.selected()[8], sha256=sha256(b"input").hexdigest())
+    record = dict(seed=401, applied="FULL", reopened_and_export_checked=True, fingerprint="original", total_s=230)
+    path = src / ".t32/case-8/report-main.json"
+    path.parent.mkdir(parents=True)
+    common.write(path, dict(case=case, operation="main", status="over_180", build="488c6a5", runs=[record]))
+    before = path.read_bytes()
+    out.mkdir()
+    monkeypatch.setattr(t33, "ROOT", out)
+    monkeypatch.setattr(t33, "STORE", out / ".t32")
+    monkeypatch.setattr(t33, "INPUT", out / "t32-input")
+    monkeypatch.setattr(t33, "configure", lambda f: f.mkdir(parents=True))
+    monkeypatch.setattr(t33, "selected", lambda: {8: case})
+    monkeypatch.setattr(t33, "info", lambda *args: {})
+    monkeypatch.setattr(t33.psutil, "virtual_memory", lambda: type("Memory", (), {"available": 5 * 2**30}))
+    monkeypatch.setattr(t33, "run", lambda folder, case, mode, stats: stats.update(status="ok"))
+    t33.benchmark(src, 8)
+    with ZipFile(out / "T33-8.zip") as z:
+        assert z.namelist() == ["report-parallel.json"]
+        assert json.loads(z.read(z.namelist()[0]))["baseline_s"] == 230
+    assert path.read_bytes() == before
+    with pytest.raises(ValueError, match="чистую папку"):
+        t33.benchmark(src, 8)

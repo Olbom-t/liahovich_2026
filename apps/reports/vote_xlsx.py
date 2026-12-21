@@ -69,6 +69,8 @@ def values(book, title, columns, rows, *, freeze="A2", color=BLUE, filters=True)
 
 def status(view):
     parts = view.parts
+    if "holdout" in parts and "strict" not in parts:
+        return "Описательная проверка 12+12 завершена. Рабочий состав FULL."
     if "strict" in parts:
         return OUTCOMES[parts["strict"]["outcome"]]
     if "tree" in parts:
@@ -80,11 +82,21 @@ def status(view):
     return "Рассчитан только полный профиль 12.0-D."
 
 
+def scope_rows(view):
+    if not view.experimental:
+        return []
+    rows = [("Область применения", view.notice), ("Версия алгоритма", view.job.request_data["algorithm"])]
+    if view.data["campaign"]["branch"] == "president":
+        rows.append(("CM1.2-D", "Неприменим"))
+    return rows
+
+
 def summary(book, view, control, proposal):
     result, parts = view.active, view.parts
     campaign = view.data["campaign"]
     rows = [
         ("Кампания", campaign["name"]),
+        *scope_rows(view),
         ("Выборы", BRANCHES[campaign["branch"]]),
         ("Регион", campaign["region"]),
         ("Год", campaign["year"]),
@@ -114,7 +126,7 @@ def summary(book, view, control, proposal):
                 ("G3", "До трёх координат внутри группы. При нуле осей используется среднее."),
             ]
         )
-    else:
+    elif not view.experimental:
         rows.append(("CM1.2-D", "В этом запуске не проводилась"))
     rows.extend(
         [
@@ -318,7 +330,6 @@ def metrics(book, view, control, proposal):
 
 
 def strict_tables(book, parts):
-    strict = parts["strict"]
     values(
         book,
         "Отложенные пары",
@@ -346,6 +357,9 @@ def strict_tables(book, parts):
             for row in parts["holdout"]["comparisons"]
         ),
     )
+    if "strict" not in parts:
+        return
+    strict = parts["strict"]
     values(
         book,
         "Допуск CM",
@@ -437,7 +451,7 @@ def workbook_bytes(view):
         compositions(view, proposal),
         freeze="B2",
     )
-    if "strict" in view.parts:
+    if "holdout" in view.parts:
         strict_tables(book, view.parts)
     data = view.data
     report = data["report"]
@@ -460,6 +474,7 @@ def workbook_bytes(view):
     )
     spec = view.job.request_data
     passport = [
+        *scope_rows(view),
         ("Версия данных", str(view.job.version.uuid)),
         ("Запуск", str(view.job.uuid)),
         ("Родительский запуск", spec.get("parent", NA)),
