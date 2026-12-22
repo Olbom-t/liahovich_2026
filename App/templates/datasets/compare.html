@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load metrics %}
 {% block title %}Сравнение запусков · {{ project.name }}{% endblock %}
 {% block content %}
 <a href="{% url 'projects:vote_job' project.uuid job.uuid %}">← Запуск {{ job.pk }}</a>
@@ -12,25 +13,27 @@
 <section class="vote-hint mb-4">
 {% if reason %}{{ reason }}{% else %}
 <p>Подтверждён одинаковый нормализованный вход. Согласие разметок ARI {{ ari|floatformat:6 }}. Перенумерация групп не влияет на результат.</p>
-{% if delta %}Второй минус первый · {% for key,d in delta %}{{ key }} {{ d|floatformat:6 }} {% endfor %}{% endif %}
+{% if delta %}Второй минус первый · {% for key,d in delta %}{% if key == "q" %} Q95 {{ d|pp }}{% elif key == "c10" %} C10 {{ d|pp }}{% else %} силуэт {{ d|coeff }}{% endif %} {% endfor %}{% endif %}
 {% endif %}
 <p>Номера групп и локальные оси разных моделей напрямую не сопоставляются. Изменение числа групп может влиять на однородность.</p>
 </section>
-<div class="row g-3">
-{% for c in columns %}
-<div class="col-md-6"><section class="vote-box text-break">
-<h2><a href="{% url 'projects:vote_job' project.uuid c.job.uuid %}">{{ c.job.pk }} · {{ c.operation }}</a></h2>
-{% if c.notice %}<p class="alert alert-warning">{{ c.notice }}</p>{% if c.campaign.branch == "president" %}<p>CM1.2-D неприменим. Рабочий состав FULL.</p>{% endif %}{% endif %}<p>Позиций {{ c.positions|length }}{% if c.axes_used %} · Число осей G3 у назначенных УИК {{ c.axes_used|join:", " }}{% endif %}{% if c.axes %} · Осей G3 по группам {{ c.axes|join:", " }}{% endif %}</p>
-<p>{{ c.job.get_state_display }} · {{ c.campaign.name }} · {{ c.campaign.year }} · {{ c.campaign.region }} · {{ c.n }} УИК</p>
-<p>{{ c.job.version.filename }} · {{ c.job.version.uuid }}</p>
-<p>{{ c.job.request_data.protocol }} · ID семян {{ c.job.request_data.seed_id }}</p>
-<details><summary>SHA-256 входа и позиции</summary>{{ c.sha }}<ol>{% for s in c.positions %}<li>{{ s }}</li>{% endfor %}</ol></details>
-{% if c.mask %}<p>Состав {{ c.mask }} · групп модели {{ c.k }}{% if c.dim %} · размерность {{ c.dim }}{% endif %}</p>{% endif %}
-{% if c.proposal %}<p>Предложение {{ c.proposal }}</p>{% endif %}
-{% if c.scores %}<p>{{ c.scores.alg|default:"Дерево" }} · {{ c.reason }} · Q95 TV {{ c.scores.q|floatformat:5 }} · доля C10 {{ c.scores.c10|floatformat:5 }} · силуэт {% if c.scores.sil == None %}н/д{% else %}{{ c.scores.sil|floatformat:5 }}{% endif %}</p>{% endif %}
-{% for r in c.restoration %}<p>{{ r.state }} · {{ r.tag }} · A10 {{ r.c10|floatformat:4 }} · Q95 ошибки {{ r.q95|floatformat:5 }}</p>{% endfor %}
-{% for r in c.stability %}<p>HA{{ r.v }} · {{ r.verdict|default:"Контроль" }} · ARI H/M {% if r.k > 1 %}{{ r.ariH|floatformat:4 }} / {{ r.ariM|floatformat:4 }}{% else %}н/д{% endif %}</p>{% endfor %}
-</section></div>
-{% endfor %}</div>
-{% endif %}
-{% endblock %}
+
+{% for c in columns %}{% if c.notice %}<p class="alert alert-warning">Запуск № {{ c.job.pk }} · {{ c.notice }}</p>{% endif %}{% endfor %}
+<div class="surface table-responsive"><table class="table comparison"><thead><tr><th>Показатель</th>{% for c in columns %}<th><a href="{% url 'projects:vote_job' project.uuid c.job.uuid %}">{{ c.operation }} · № {{ c.job.pk }}</a></th>{% endfor %}</tr></thead><tbody>
+<tr><th>Выборы</th>{% for c in columns %}<td>{{ c.branch }} · {{ c.campaign.year }}</td>{% endfor %}</tr>
+<tr><th>Кампания</th>{% for c in columns %}<td>{{ c.campaign.name }} · {{ c.campaign.region }}</td>{% endfor %}</tr>
+<tr><th>Файл</th>{% for c in columns %}<td>{{ c.job.version.filename }}</td>{% endfor %}</tr>
+<tr><th>Состояние</th>{% for c in columns %}<td>{{ c.job.get_state_display }}</td>{% endfor %}</tr>
+<tr><th>Участки</th>{% for c in columns %}<td>{{ c.n }}</td>{% endfor %}</tr>
+<tr><th>Исходные позиции</th>{% for c in columns %}<td>{{ c.positions|length }}</td>{% endfor %}</tr>
+<tr><th>Независимая размерность</th>{% for c in columns %}<td>{{ c.dim|default_if_none:"—"|default:"—" }}</td>{% endfor %}</tr>
+<tr><th>Группы модели</th>{% for c in columns %}<td>{{ c.k|default:"—" }}</td>{% endfor %}</tr>
+<tr><th>Q95 пар</th>{% for c in columns %}<td>{{ c.scores.q|pp }}</td>{% endfor %}</tr>
+<tr><th>Охват C10</th>{% for c in columns %}<td>{{ c.scores.c10|pct }}</td>{% endfor %}</tr>
+<tr><th>Силуэт</th>{% for c in columns %}<td>{% if c.k > 1 %}{{ c.scores.sil|coeff }}{% else %}н/д{% endif %}</td>{% endfor %}</tr>
+<tr><th>Рекомендация</th>{% for c in columns %}<td>{% if c.recommendation %}{% include "datasets/composition.html" with parts=c.recommendation %}{% else %}—{% endif %}</td>{% endfor %}</tr>
+<tr><th>Применённый состав</th>{% for c in columns %}<td>{% if c.composition %}{% include "datasets/composition.html" with parts=c.composition %}{% else %}—{% endif %}</td>{% endfor %}</tr>
+<tr><th>Число осей</th>{% for c in columns %}<td>{% if c.axes %}{{ c.axes|join:", " }}{% elif c.axes_used %}{{ c.axes_used|join:", " }}{% else %}—{% endif %}</td>{% endfor %}</tr>
+<tr><th>Устойчивость</th>{% for c in columns %}<td>{% for a in c.stability %}<p>{{ a.v }} · ARI {% if a.k > 1 %}{{ a.ariH|coeff }} / {{ a.ariM|coeff }}{% else %}н/д{% endif %}</p>{% empty %}—{% endfor %}</td>{% endfor %}</tr>
+<tr><th>Восстановление</th>{% for c in columns %}<td>{% for a in c.restoration %}<p>{{ a.state }} · {{ a.tag }} · A10 {{ a.c10|pct }} · Q95 {{ a.q95|pp }}</p>{% empty %}—{% endfor %}</td>{% endfor %}</tr>
+</tbody></table></div>{% endif %}{% endblock %}

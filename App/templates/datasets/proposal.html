@@ -30,10 +30,3 @@
 <tbody>{% for row,g in proposed_rows %}<tr><td>{{ row.line }}</td><td>{{ row.label }}</td><td>{{ g }}</td></tr>{% endfor %}</tbody></table>
 </details>{% endif %}
 </section>
-<form class="vote-hint mb-4" method="post" action="{% url 'projects:vote_start' project.uuid job.version.uuid %}">
-  {% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}"><input type="hidden" name="parent" value="{{ job.uuid }}">
-  {% if notice %}<button class="btn btn-outline-primary" name="operation" value="holdout">Описательная проверка 12+12 без изменения FULL</button>{% else %}
-  <h2>Расширенная проверка</h2>
-  <p>Отдельное длительное задание. Сначала 12+12 отложенных повторов, затем внутренняя проверка CM1.2-D. При наличии номинации потребуются ещё 16+16 полных перевыборов. Можно отменить, сохранив исходный результат.</p>
-  <button class="btn btn-outline-primary" name="operation" value="verify">Запустить расширенную проверку</button>{% endif %}
-</form>

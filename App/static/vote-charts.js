@@ -1,10 +1,10 @@
 (() => {
   const data = document.getElementById("vote-chart-data");
   if (!data || !window.Plotly) return;
-  const {sizes, means} = JSON.parse(data.textContent);
+  const {sizes, means, positions: names} = JSON.parse(data.textContent);
   const groups = sizes.map((_, i) => i + 1);
   const positions = means[0].map((_, i) => i + 1);
-  const height = Math.max(310, 24 * positions.length + 112);
+  const height = Math.max(255, 17 * positions.length + 72);
   const axis = {
     title: {text: "Группа"}, range: [0.5, sizes.length + 0.5],
     tickmode: "linear", tick0: 1, dtick: Math.max(1, Math.ceil(sizes.length / 14)),
@@ -31,9 +31,10 @@
     colorscale: [[0,"#eef6ff"], [0.25,"#8ac9f5"], [0.6,"#2372c7"], [1,"#103574"]],
     zmin: 0, zmax: 1, xgap: sizes.length < 50 ? 2 : 0, ygap: 2,
     colorbar: {thickness: 12, tickformat: ".0%", dtick: 0.25},
-    hovertemplate: "Группа %{x} · позиция %{y}<br>Средняя доля %{z:.2%}<extra></extra>"
-  }], {...shared, yaxis: {title: {text: "Позиция"}, tickmode: "linear", dtick: 1,
+    customdata:names.map(n=>groups.map(()=>n)),hovertemplate: "Группа %{x} · %{customdata}<br>Средняя доля %{z:.2%}<extra></extra>"
+  }], {...shared, yaxis: {tickmode: "array", tickvals: positions, ticktext: names.map(n=>n.length>22?n.slice(0,21)+"…":n), automargin:true,
       range: [positions.length + 0.5, 0.5], fixedrange: true}}, options);
+  document.getElementById("vote-sizes").on("plotly_click", ev=>location.assign("?group="+ev.points[0].x+"#groups"));
   Promise.all([bars, heat]).then(() => {
     performance.mark("vote-charts");
     requestAnimationFrame(() => requestAnimationFrame(() => {

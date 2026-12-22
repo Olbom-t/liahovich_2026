@@ -1,47 +1,90 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Запуск {{ job.pk }}{% endblock %}
+{% load static metrics %}
+{% block title %}{{ campaign.region }} · Результаты{% endblock %}
 {% block content %}
-<a href="{% url 'projects:vote_version' project.uuid job.version.uuid %}">← Версия данных и повторный запуск</a>
-<div class="page-head mt-3">
-  <div>
-    <h1>Запуск {{ job.pk }} · {{ job.get_state_display }}</h1>
-    <p class="text-muted mt-2 mb-0">{{ filename }} · {{ campaign.region }} · {{ campaign.year }} · {{ report.accepted|length }} УИК</p>
-  </div>
-  {% if can_export %}<a class="btn btn-primary" href="{% url 'projects:vote_xlsx' project.uuid job.uuid %}">Скачать XLSX · все {{ report.accepted|length }} УИК</a>{% endif %}
-</div>
-{% if can_export %}
-<div class="d-flex flex-wrap gap-2 mb-4">
-  <a class="btn btn-outline-primary" href="{% url 'projects:vote_compare' project.uuid job.uuid %}">Сравнить с другим запуском</a>
-  {% if chart and not held_proposal %}<a class="btn btn-outline-primary" href="{% url 'projects:vote_apply' project.uuid job.uuid %}">Применить модель к УИК</a>{% endif %}
-  {% if chart and profiles %}<a class="btn btn-light" href="#chart-title">Графики ↓</a>{% endif %}
-  {% if result or tree or strict %}<a class="btn btn-light" href="#rows">Поиск УИК ↓</a>{% endif %}
-</div>
-{% endif %}
-{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}
-{% if notice and campaign.branch == "president" %}<p>CM1.2-D неприменим. Рабочий состав FULL.</p>{% endif %}
-{% if active or job.error %}<section class="vote-hint mb-4">
-<div aria-live="polite">{{ job.stage }} · Шаг {{ job.progress }}</div>
+<div class="between mb-3"><div><h1>{{ campaign.region }} <span class="visually-hidden">{{ job.get_state_display }}</span></h1>
+<div class="text-muted">{{ branch }} · {{ campaign.year }} год · {{ report.accepted|length }} УИК</div></div>
+<div class="tools"><span class="state state-{{ job.state }}">{{ job.get_state_display }}</span>
+{% if can_export %}<a class="btn btn-primary" href="{% url 'projects:vote_xlsx' project.uuid job.uuid %}">Скачать XLSX · все {{ report.accepted|length }} УИК</a>{% endif %}</div></div>
+{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% if campaign.branch == "president" %}<p>Строгий допуск неприменим. Используется полный состав.</p>{% endif %}{% endif %}
+{% if active or job.error or not can_export %}
+<section class="vote-hint mb-3"><div aria-live="polite">{{ job.stage }} · Шаг {{ job.progress }}</div>
 {% if job.error %}<strong role="alert">{{ job.error }}</strong>{% endif %}
-{% if active %}
-{% if job.state == "queued" %}<p>Если очередь не движется, запустите python manage.py vote_worker.</p>{% endif %}
-{% if job.state == "stopping" %}<p>Ожидание окончания текущей операции.</p>
-{% else %}
-<form method="post" class="mt-2" action="{% url 'projects:vote_cancel' project.uuid job.uuid %}">{% csrf_token %}
-<button class="btn btn-outline-danger">Отменить расчёт</button></form>
-{% endif %}
-<a href="{{ request.path }}">Обновить статус</a>
-{% endif %}
-</section>{% endif %}
-{% if applied %}{% include "datasets/applied.html" %}{% endif %}
-{% if proposal %}{% include "datasets/proposal.html" %}
-{% elif result and job.request_data.operation == "president" %}<p>Полный контроль сохранён. Отбор не завершён, применяется FULL.</p>{% endif %}
+{% if active %}{% if job.state == "stopping" %}Ожидание окончания текущей операции.
+{% else %}<form method="post" class="my-2" action="{% url 'projects:vote_cancel' project.uuid job.uuid %}">{% csrf_token %}<button class="btn btn-outline-danger">Отменить расчёт</button></form>{% endif %}
+<a href="{{ request.path }}">Обновить статус</a>{% endif %}</section>
 {% if job.request_data.operation == "verify" or job.request_data.operation == "holdout" %}{% include "datasets/strict.html" %}{% endif %}
+{% if check_title %}{% include "datasets/checks.html" %}{% endif %}
+{% if result and not proposal %}Полный контроль сохранён. Отбор не завершён, применяется полный профиль.{% endif %}
+{% else %}
+<nav class="result-tabs" aria-label="Разделы результата">
+<a href="#overview">Обзор</a>
+{% if ui %}<a href="#selection">Отбор признаков</a><a href="#groups">Группы</a><a href="#rows">Участки</a><a href="#quality">Качество</a>{% endif %}
+<a href="#details">Подробности расчёта</a><a href="#engineering">Инженерные результаты</a></nav>
+<section data-panel="overview">
+{% if ui %}
+<div class="surface metrics mb-3">
+<div>Участки<b>{{ report.accepted|length }}</b></div><div>{% if tree %}Партии{% else %}Кандидаты{% endif %}<b>{{ positions|length }}</b></div>
+<div>Группы<b>{{ ui.k }}</b></div><div>Независимая размерность<b>{{ ui.original }} → {{ ui.dim }}</b></div>
+<div>Сокращение<b>{{ ui.reduction|pct }}</b></div></div>
+<div class="vote-hint between mb-3"><div><strong>{{ ui.message }}</strong><div class="small">{% include "datasets/verdict.html" %}</div></div>
+<a href="#selection">Как выбраны признаки →</a></div>
+{% include "datasets/charts.html" %}
+{% elif applied %}{% include "datasets/applied.html" %}
+{% elif check_title %}{% include "datasets/checks.html" %}{% endif %}
+</section>
+{% if ui %}
+<section data-panel="selection" hidden>{% include "datasets/selection.html" %}</section>
+<section data-panel="groups" hidden>
+<div class="surface mb-3"><div class="between"><h2>Средний профиль группы</h2>
+<form class="tools" action="#groups"><select class="form-select w-auto" name="group" aria-label="Группа">{% for i,n in ui.splits %}<option value="{{ i }}" {% if i == ui.group %}selected{% endif %}>Группа {{ i }} · {{ n }} УИК</option>{% endfor %}</select><button class="btn btn-outline-primary">Показать</button></form></div>
+<p>Группа {{ ui.group }} · {{ ui.count }} УИК · {{ ui.share|pct }} массива.
+{% if ui.contrast.3 %}Наибольшее отклонение от региона у позиции «{{ ui.contrast.0 }}» ({{ ui.contrast.3|pp }}).{% endif %}</p>
+{% include "datasets/profile.html" with items=ui.profile relative="Регион" %}</div>
+<div class="surface"><h2>Профили всех групп</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Группа</th><th>УИК</th>{% if tree %}<th>Осей G3</th>{% endif %}{% for name in ui.labels %}<th>{{ name }}</th>{% endfor %}</tr></thead>
+<tbody>{% for size,means,d in profiles %}<tr><th><a href="?filter={{ forloop.counter }}#rows">{{ forloop.counter }}</a></th><td>{{ size }}</td>{% if tree %}<td>{{ d }}</td>{% endif %}{% for value in means %}<td>{{ value|pct }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div></section>
+<section data-panel="rows" hidden>{% include "datasets/assignments.html" %}</section>
+<section data-panel="quality" hidden>
+<div class="surface mb-3"><h2>Однородность и разделение групп</h2>
+<div class="metrics"><div>Q95 пар<b>{{ ui.scores.q|pp }}</b></div><div>Охват C10<b>{{ ui.scores.c10|pct }}</b></div><div>Средний силуэт<b>{% if ui.k > 1 %}{{ ui.scores.sil|coeff }}{% else %}н/д{% endif %}</b></div></div>
+<p class="mt-3">Q95 — 95-й процентиль расстояний между парами УИК внутри групп. C10 — доля участков в группах, прошедших проверку порога 10 п. п. Силуэт характеризует разделение групп.</p>
+{% if ui.k == 1 %}Один лист. Силуэт и межгрупповая устойчивость не определены.{% endif %}</div>
+<div class="surface"><h2>Устойчивость назначений</h2>
+<p>Однородность сама по себе не подтверждает устойчивость и содержательность групп.</p>
+{% if ui.k > 1 %}<p>Средний ARI внутренних повторов при выборке без возвращения и при мультиномиальной выборке соответственно —
+{% if tree %}{{ tree.chosen.trainH|coeff }} и {{ tree.chosen.trainM|coeff }} (отбор дерева){% elif strict %}{{ strict_h|coeff }} и {{ strict_m|coeff }} (настройка){% else %}{{ ui.scores.H|coeff }} и {{ ui.scores.M|coeff }} (настройка){% endif %}.</p>{% endif %}
+{% if stability.k > 1 %}<p>Отдельная проверка № {{ stability_job.pk }} для применённого состава. ARI — {{ stability.ariH|coeff }} / {{ stability.ariM|coeff }}, скорректированный Жаккар — {{ stability.JH|coeff }} / {{ stability.JM|coeff }}. Доля надёжных назначений — {{ stability.reliable|pct }}.</p>{% endif %}
+{% if tree %}<h2>Восстановление профиля</h2><p>Доступное число локальных координат по группам — {{ ui.axes|join:", " }}. При отсутствии осей используется среднее группы. Ошибка восстановления оценивается отдельно.</p>{% endif %}
+{% for j,title in related %}<p><a href="{% url 'projects:vote_job' project.uuid j.uuid %}">{{ title }} · {{ j.get_state_display }}</a></p>{% endfor %}
+<a href="#details">Подробности и дополнительные проверки →</a></div></section>
+{% endif %}
+<section data-panel="details" hidden>
+<div class="surface mb-3"><h2>{{ branch }} · {{ campaign.name }}</h2>
+<p>Файл {{ filename }} · {{ job.created_at|date:"d.m.Y H:i" }} · запуск № {{ job.pk }}</p>
+{% if ui %}<p>{% if tree %}Дерево Хеллингера. После выбора состава блоки закрепляются. Локальные координаты описывают УИК внутри групп.{% else %}Адаптивная кластеризация с контролем полного профиля. Рекомендация сама по себе не разрешает сокращение.{% endif %}</p>{% endif %}
+{% if job.request_data.parent %}<a href="{% url 'projects:vote_job' project.uuid job.request_data.parent %}">Исходный запуск</a>{% endif %}
+{% if chart and not held_proposal %}<a class="btn btn-outline-primary" href="{% url 'projects:vote_apply' project.uuid job.uuid %}">Применить модель к УИК</a>{% endif %}</div>
+{% if proposal %}{% include "datasets/extended.html" %}{% endif %}
+{% if actions %}{% include "datasets/checks.html" %}{% endif %}
+{% if strict or held_proposal %}<p>Проверка относится к исходному запуску. Протокол и параметры доступны в инженерных результатах.</p>{% endif %}
+</section>
+<section data-panel="engineering" hidden>
+<div class="surface mb-3">
+<div class="between"><h2>Инженерные результаты</h2><a id="raw-link" class="btn btn-outline-primary" href="{% url 'projects:vote_json' project.uuid job.uuid %}">Скачать полный JSON</a></div>
+<p>Задание {{ job.uuid }} · версия {{ job.version.uuid }}</p>
+<p>Протокол хранения {{ job.request_data.protocol }} · операция {{ job.request_data.operation }} · ID семян {{ job.request_data.seed_id }}</p>
+<p>SHA-256 входа · {{ job.version.input_sha }}</p>
+<p>Этапы · {{ stages|join:", " }}. Выгрузка включает все принятые строки версии, параметры и все сохранённые результаты этого запуска без округления.</p>
+<button id="inspect" class="btn btn-primary">Открыть данные по разделам</button><div id="raw" class="mt-2" aria-live="polite"></div></div>
+{% if strict or held_proposal %}{% include "datasets/strict.html" %}{% endif %}
+{% if proposal %}{% include "datasets/proposal.html" %}{% endif %}
 {% if result %}{% include "datasets/control.html" %}{% endif %}
 {% if tree %}{% include "datasets/tree.html" %}{% endif %}
 {% if research %}{% include "datasets/research.html" %}{% endif %}
-{% if actions or check_title %}{% include "datasets/checks.html" %}{% endif %}
-{% if chart and profiles %}{% include "datasets/charts.html" %}{% endif %}
-{% if result or tree or strict %}{% include "datasets/assignments.html" %}{% endif %}
+</section>
+<div class="between mt-3"><a href="{% url 'projects:vote_compare' project.uuid job.uuid %}">Сравнить с другим запуском</a><a href="#details">Проверки и ограничения →</a></div>
+{% endif %}
+<a class="d-inline-block mt-3" href="{% url 'projects:vote_version' project.uuid job.version.uuid %}">← Версия данных и повторный запуск</a>
 {% endblock %}
-{% block extra_js %}{% if chart and profiles %}<script src="{% static 'vote-charts.js' %}"></script>{% endif %}{% if active %}<script src="{% static 'vote-status.js' %}"></script>{% endif %}{% endblock %}
+{% block extra_js %}{% if can_export %}<script src="{% static 'results.js' %}"></script>{% if chart %}<script src="{% static 'vote-charts.js' %}"></script>{% endif %}{% endif %}{% if active %}<script src="{% static 'vote-status.js' %}"></script>{% endif %}{% endblock %}

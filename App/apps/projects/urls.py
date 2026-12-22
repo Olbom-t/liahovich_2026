@@ -9,6 +9,11 @@ app_name = "projects"
 
 urlpatterns = [
     path(
+        "projects/<uuid:project_uuid>/votes/jobs/<uuid:job_uuid>/engineering.json",
+        vote_views.engineering,
+        name="vote_json",
+    ),
+    path(
         "projects/<uuid:project_uuid>/votes/jobs/<uuid:job_uuid>/compare/", vote_views.compare_jobs, name="vote_compare"
     ),
     path("projects/<uuid:project_uuid>/votes/jobs/<uuid:job_uuid>/apply/", vote_views.apply_saved, name="vote_apply"),

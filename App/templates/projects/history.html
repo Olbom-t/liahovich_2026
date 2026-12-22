@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>История · {{ project.name }}</h1><a href="{% url 'projects:vote_versions' project.uuid %}">Сохранённые массивы</a></div>
+<section class="surface">{% for j in page %}<a class="record" href="{% url 'projects:vote_job' project.uuid j.uuid %}"><span>{{ j.title }} · {{ j.version.filename }}<small>{{ j.created_at|date:"d.m.Y H:i:s" }} · № {{ j.pk }}</small></span><span class="state state-{{ j.state }}">{{ j.get_state_display }}</span></a>{% empty %}Пока нет запусков.{% endfor %}
+{% if page.has_previous %}<a href="?section=history&page={{ page.previous_page_number }}">Назад</a>{% endif %}
+{% if page.has_next %}<a href="?section=history&page={{ page.next_page_number }}">Далее</a>{% endif %}</section>
+{% endblock %}

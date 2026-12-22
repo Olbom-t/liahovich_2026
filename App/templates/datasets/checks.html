@@ -1,3 +1,4 @@
+{% load metrics %}
 <section class="vote-box mb-4">
 {% if actions %}
 <h2>Дополнительные проверки</h2>
@@ -19,12 +20,12 @@
 <p>HA3 — полное дерево. HA4 — рабочие блоки закреплены, дерево обучается заново. HA5 — диагностический переотбор динамической части банка.</p>
 {% else %}<p>HA1 — полный контроль. HA2 — практическое предложение. Настройки и составы фиксированы. HA не даёт строгого допуска.</p>{% endif %}
 {% for r in diagnostic.summary %}
-<h3 class="h5 mt-4">HA{{ r.v }} · {{ r.verdict|default:"Контроль" }}</h3>
-<p>Маска {{ r.mask }} · размерность {{ r.r }} · групп {{ r.k }}. Однородность на исходных данных · Q95 TV {{ r.q|floatformat:5 }} · доля C10 {{ r.c10|floatformat:4 }}.</p>
-{% if r.v == 5 %}<p>Доля точных возвратов состава · H {{ r.sameH|floatformat:2 }} · M {{ r.sameM|floatformat:2 }}</p>{% else %}<p>Совпадение состава задано протоколом.</p>{% endif %}
+<h3 class="h5 mt-4">{% if r.v == 1 or r.v == 3 %}Полный состав{% elif r.v == 2 %}Рекомендованный состав{% elif r.v == 4 %}Закреплённый состав{% else %}Повторный отбор (диагностика){% endif %} · {{ r.verdict|default:"Контроль" }}</h3>
+<p>Размерность {{ r.r }} · групп {{ r.k }}. Однородность на исходных данных · Q95 TV {{ r.q|pp }} · доля C10 {{ r.c10|pct }}.</p>
+{% if r.v == 5 %}<p>Доля точных возвратов состава · H {{ r.sameH|pct }} · M {{ r.sameM|pct }}</p>{% else %}<p>Совпадение состава задано протоколом.</p>{% endif %}
 {% if r.k > 1 %}
 <p>Средний ARI · H {{ r.ariH|floatformat:4 }} · M {{ r.ariM|floatformat:4 }}. Средний J* · H {{ r.JH|floatformat:4 }} · M {{ r.JM|floatformat:4 }}.</p>
-<p>Доля надёжных меток {{ r.reliable|floatformat:4 }}. Нужны защита C10, положительный запас и J* ≥ 0,50 в обеих моделях.</p>
+<p>Доля надёжных меток {{ r.reliable|pct }}. Нужны защита C10, положительный запас и J* ≥ 0,50 в обеих моделях.</p>
 {% else %}<p>Один лист. Межгрупповая устойчивость не интерпретируется.</p>{% endif %}
 {% if r.verdict %}
 <p>{% if r.P1 == None %}P1 неприменим.{% else %}P1 {% if r.P1 %}пройден{% else %}не пройден{% endif %}. Пострадало УИК {{ r.harm }}, тяжёлых случаев {{ r.hard }}, изолятов {{ r.isolates }}.{% endif %}</p>
@@ -32,12 +33,12 @@
 {% endif %}
 {% endfor %}
 {% else %}
-<p>Ошибка восстановления в полном TV. A10 — доля УИК с ошибкой до 0,10. Она измеряет точность профиля отдельно от однородности групп C10.</p>
+<p>Ошибка восстановления в полном TV. A10 — доля УИК с ошибкой до 10 п. п. Она измеряет точность профиля отдельно от однородности групп C10.</p>
 <p>CV обучает дерево и декодеры на семи частях из восьми. Блоки выбраны ранее на всём исходном массиве. FIX использует заданные метки, REFIT — дерево по всему возмущённому входу. Обе оценки условны на метках.</p>
 <p>G3 использует локальные координаты, M0 — среднее группы. X3 — глобальный контроль сжатия без групп.</p>
-{% for item in diagnostic.original %}<p><b>{{ item.state }} · {{ item.tag }}</b> · средняя {{ item.mae|floatformat:5 }} · Q95 ошибки {{ item.q95|floatformat:5 }} · A10 {{ item.c10|floatformat:4 }} ({{ item.hit }}/{{ report.accepted|length }})</p>{% endfor %}
+{% for item in diagnostic.original %}<p><b>{{ item.state }} · {{ item.tag }}</b> · средняя {{ item.mae|pp }} · Q95 ошибки {{ item.q95|pp }} · A10 {{ item.c10|pct }} ({{ item.hit }}/{{ report.accepted|length }})</p>{% endfor %}
 {% if diagnostic.summary %}<details><summary>Чувствительность к возмущениям · 4 H и 4 M</summary>
-{% for item in diagnostic.summary %}<p>{{ item.state }} · {{ item.tag }} · {{ item.model }} · средний Q95 {{ item.q95|floatformat:5 }} · средний A10 {{ item.c10|floatformat:4 }} · минимум A10 {{ item.worst|floatformat:4 }}</p>{% endfor %}</details>{% else %}<p>Шумовые повторы не запускались.</p>{% endif %}
+{% for item in diagnostic.summary %}<p>{{ item.state }} · {{ item.tag }} · {{ item.model }} · средний Q95 {{ item.q95|pp }} · средний A10 {{ item.c10|pct }} · минимум A10 {{ item.worst|pct }}</p>{% endfor %}</details>{% else %}<p>Шумовые повторы не запускались.</p>{% endif %}
 {% endif %}
 {% endif %}
 </section>

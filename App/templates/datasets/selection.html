@@ -1,0 +1,20 @@
+{% load metrics %}
+<div class="surface mb-3"><h2>{% if not ui.comparison %}Применённый состав{% elif ui.same %}Рекомендованный и применённый составы совпадают{% else %}Рекомендованный состав · размерность {{ ui.selected_dim }}{% endif %}</h2>
+{% include "datasets/composition.html" with parts=ui.recommended %}
+{% if not ui.same %}<h2 class="mt-3">Применённый состав · размерность {{ ui.dim }}</h2>{% include "datasets/composition.html" with parts=ui.working %}{% endif %}
+<p>{% include "datasets/verdict.html" %}</p>
+{% if ui.comparison and tree.reason != "empty" %}<p>Сначала сравниваются варианты одной размерности, затем лидеры с учётом размерности. Учитываются однородность, разделение, устойчивость и потери при преобразовании.</p>{% endif %}
+{% if ui.comparison and not ui.selected_full %}
+<h2>Сравнение с полным профилем</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Состав</th><th>Размерность</th><th>Группы</th><th>Q95</th><th>C10</th><th>Силуэт</th><th>Худший Q95</th></tr></thead>
+<tbody><tr><th>Полный</th>{% include "datasets/score_cells.html" with s=ui.comparison.original %}</tr><tr><th>Рекомендация</th>{% include "datasets/score_cells.html" with s=ui.comparison.selected %}</tr></tbody></table></div>{% endif %}</div>
+<div class="surface mb-3"><h2>Влияние исключения отдельных позиций</h2>
+{% if ui.comparison.singles %}
+<p>Изменения относительно полного профиля. Меньший Q95, больший охват C10 и больший силуэт предпочтительны. Зелёным отмечены улучшения, синим — ухудшения. Каждая шкала независима.</p>
+<div class="table-responsive"><table class="table effects"><thead><tr><th>Позиция</th><th>Δ Q95, п. п.</th><th>Δ C10, п. п.</th><th>Δ силуэта</th></tr></thead>
+<tbody>{% for x in ui.comparison.singles %}<tr><td>{{ x.name }}</td>{% for d in x.changes %}<td><div class="delta"><span><i class="{% if d.good %}gain{% endif %}" style="width:{{ d.width|stringformat:'.3f' }}%;{% if d.value < 0 %}right{% else %}left{% endif %}:50%"></i></span><b>{% if d.value > 0 %}+{% endif %}{% if forloop.last %}{{ d.value|coeff }}{% else %}{{ d.value|floatformat:2 }}{% endif %}</b></div></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% else %}Отдельные эффекты исключения не сохранены для этого расчёта. Объединение позиций не равнозначно исключению.{% endif %}</div>
+{% if ui.alternatives %}<details class="surface mb-3"><summary>Все варианты состава ({{ ui.alternatives|length }})</summary>
+<div class="table-responsive"><table class="table"><thead><tr><th>Вариант</th><th>Размерность</th><th>Группы</th><th>Q95</th><th>C10</th><th>Силуэт</th><th>Худший Q95</th></tr></thead><tbody>
+{% for a in ui.alternatives %}<tr><td><details><summary>Вариант {{ forloop.counter }}{% if a.leader %} · лидер размерности{% endif %}{% if a.scores.mask == ui.comparison.selected.mask %} · рекомендован{% endif %}</summary>{% include "datasets/composition.html" with parts=a.parts %}</details></td>{% include "datasets/score_cells.html" with s=a.scores %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
+<details class="surface"><summary>Исходные позиции и средние доли</summary>{% for name,p in ui.regional %}<div class="between border-bottom py-2">{{ name }} <b>{{ p|pct }}</b></div>{% endfor %}</details>

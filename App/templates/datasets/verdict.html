@@ -1,0 +1,14 @@
+{% if tree %}
+{% if tree.reason == 'empty' %}Подходящего сокращения нет. {% endif %}
+{% if ui.k == 1 %}Один лист. Разделение на группы не подтверждено.{% else %}Состав закреплён. Осей G3 — {{ ui.axes|join:", " }}.{% endif %}
+{% elif strict %}{% if strict.outcome == "no_nomination" %}Строгая проверка не выдвинула сокращённый состав.{% elif strict.outcome == "full" %}Сокращение не подтверждено.{% elif strict.outcome == "sufficient" %}Достаточность подтверждена без доказанного улучшения.{% else %}Подтверждено улучшение.{% endif %}
+{% elif held_proposal %}Описательная проверка не меняет состав.
+{% elif proposal %}
+{% if not ui.same %}Рекомендовано сокращение, применён полный профиль.{% endif %}
+{% for j in checks %}<a href="{% url 'projects:vote_job' project.uuid j.uuid %}">Отдельная проверка · {{ j.get_state_display }}</a> {% empty %}{% if not notice %}Строгая проверка не запускалась.{% endif %}{% endfor %}
+{% else %}Проведён только полный контроль.{% endif %}
+{% if actions %}{% for j,title in related %}<a href="{% url 'projects:vote_job' project.uuid j.uuid %}">{{ title }} · {{ j.get_state_display }}</a> {% empty %}Дополнительных проверок нет.{% endfor %}{% endif %}
+
+{% if unsupported %}<strong class="text-warning-emphasis">Использовано резервное разбиение. Ни одна настройка не прошла фильтр поддержки.</strong>{% endif %}
+{% if stability_error %}<strong class="text-danger">Нарушена целостность дополнительной проверки.</strong>{% endif %}
+{% if proposal_check.P1 == False %}<strong class="text-warning-emphasis">Проверка индивидуальных потерь не пройдена. Превышение порога у {{ proposal_check.harm }} УИК.</strong>{% endif %}

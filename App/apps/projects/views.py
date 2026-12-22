@@ -19,7 +19,12 @@ from apps.reports.compare_votes import TITLES
 @require_http_methods(["GET"])
 def dashboard(request: HttpRequest) -> HttpResponse:
     projects = request.user.visible_projects().order_by("-created_at")
-    return render(request, "projects/dashboard.html", {"projects": projects})
+    section = request.GET.get("section", "home")
+    if section == "help":
+        return render(request, "projects/help.html")
+    if section != "projects" and projects.count() == 1:
+        return project_detail(request, projects.first().uuid)
+    return render(request, "projects/dashboard.html", {"projects": projects, "section": section})
 
 
 @login_required
@@ -49,12 +54,20 @@ def project_detail(request: HttpRequest, project_uuid) -> HttpResponse:
     ctx = {"project": project, "analyst": analyst}
     if analyst:
         ctx["versions"] = project.vote_versions.annotate(run_count=Count("jobs")).defer("snapshot").order_by("-pk")[:5]
-        jobs = list(
-            VoteJob.objects.filter(version__project=project).select_related("version").defer("version__snapshot")[:8]
-        )
-        for job in jobs:
-            job.title = TITLES.get(job.request_data.get("operation"), "Расчёт")
-        ctx["recent_jobs"] = jobs
+        from django.core.paginator import Paginator
+
+        from apps.reports.interface import result_card
+
+        section = request.GET.get("section")
+        if section == "new":
+            return redirect("projects:votes", project.uuid)
+        jobs = VoteJob.objects.filter(version__project=project).select_related("version")
+        if section == "history":
+            page = Paginator(jobs.defer("version__snapshot"), 25).get_page(request.GET.get("page"))
+            for job in page:
+                job.title = TITLES.get(job.request_data.get("operation"), "Расчёт")
+            return render(request, "projects/history.html", dict(ctx, page=page))
+        ctx["recent_jobs"] = [result_card(j) for j in jobs[:2]]
         ctx["datasets"] = project.datasets.order_by("-version")
     else:
         archive = archive.filter(published_at__isnull=False)

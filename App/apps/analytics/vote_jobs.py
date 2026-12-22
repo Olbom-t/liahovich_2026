@@ -16,7 +16,7 @@ from .models import VoteJob, VotePart
 
 State = VoteJob.State
 PROTOCOL = "president-12.0-D/1"
-CHECKS = {"ha": "Устойчивость HA", "cv": "Восстановление CV", "cf": "Восстановление CV и H/M"}
+CHECKS = {"ha": "Устойчивость назначений", "cv": "Проверка восстановления", "cf": "Восстановление при возмущениях"}
 PHASES = {
     "apply": ("apply",),
     **{op: (op,) for op in CHECKS},

@@ -16,7 +16,7 @@ TITLES = {
     "president": "Первичный отбор",
     "holdout": "Описательная проверка 12+12",
     "verify": "Строгая проверка",
-    "duma": "Дерево и G3",
+    "duma": "Думский анализ",
     "apply": "Применение модели",
 }
 
@@ -50,6 +50,7 @@ def describe_job(job):
         )
     elif op == "apply":
         r = view.parts[op]
+        record["positions"] = [view.positions[i] for i in r["order"]]
         m = len(view.positions)
         record.update(mask=r["mask"], k=r["k"], labels=r["labels"], dim=rank(blocks_for(r["mask"], m), m))
         if "coordinates" in r:

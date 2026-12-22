@@ -1,34 +1,23 @@
 {% extends "base.html" %}
 {% block title %}{{ project.name }} · Проект{% endblock %}
 {% block content %}
-<a class="project-return" href="{% url 'projects:dashboard' %}">← Проекты</a>
-<div class="page-head">
-  <div><h1>{{ project.name }}</h1>{% if project.description %}<p class="text-muted mb-0">{{ project.description }}</p>{% endif %}</div>
-  {% if analyst %}<a class="btn btn-primary" href="{% url 'projects:votes' project.uuid %}">Импорт голосов</a>{% endif %}
-</div>
+<div class="page-head"><div><h1>Рабочая область</h1><p class="text-muted mb-0 mt-1">{{ project.name }}{% if project.description %} · {{ project.description }}{% endif %}</p></div>
+{% if analyst %}<a class="btn btn-outline-primary" href="{% url 'projects:vote_versions' project.uuid %}">Сохранённые массивы</a>{% endif %}</div>
 {% if analyst %}
-<div class="work-grid">
-  <section class="surface">
-    <h2><a href="{% url 'projects:vote_versions' project.uuid %}">Сохранённые массивы</a></h2>
-    {% for v in versions %}
-      <a class="record" href="{% url 'projects:vote_version' project.uuid v.uuid %}">
-        <span>{{ v.filename }}<small>{{ v.created_at|date:"d.m.Y · H:i" }} · Запусков {{ v.run_count }}</small></span><span aria-hidden="true">→</span>
-      </a>
-    {% empty %}
-      <p class="text-muted">Загрузите CSV или XLSX, проверьте столбцы и сохраните версию данных.</p>
-    {% endfor %}
-    {% if versions|length == 5 %}<a class="all-files" href="{% url 'projects:vote_versions' project.uuid %}">Все массивы →</a>{% endif %}
-  </section>
-  <section class="surface">
-    <h2>Последние запуски</h2>
-    {% for j in recent_jobs %}
-      <a class="record" href="{% url 'projects:vote_job' project.uuid j.uuid %}">
-        <span>№ {{ j.pk }} · {{ j.title }}<small>{{ j.version.filename }} · {{ j.created_at|date:"d.m.Y H:i" }}</small></span>
-        <span class="state state-{{ j.state }}">{{ j.get_state_display }}</span>
-      </a>
-    {% empty %}<p class="text-muted">Выберите сохранённый массив и запустите анализ. Здесь появятся ход расчёта и результаты.</p>{% endfor %}
-  </section>
-</div>
+<section class="surface start mb-4"><div><h2 class="mb-1">Начните с таблицы голосов</h2><p class="mb-0 text-muted">Одна строка на участок, один столбец на кандидата или партию.</p></div>
+<a class="btn btn-primary" href="{% url 'projects:votes' project.uuid %}">＋ Новый анализ</a></section>
+<div class="between mb-3"><h2 class="m-0">Последние результаты</h2><a href="?section=history">Вся история →</a></div>
+<div class="row g-3">
+{% for c in recent_jobs %}
+<div class="col-lg-6"><section class="surface h-100">
+<div class="between"><span class="badge-lite">{{ c.title }} · {{ c.year }}</span><span class="state state-{{ c.job.state }}">{{ c.job.get_state_display }}</span></div>
+<h2 class="mt-3 fs-4">{{ c.region }}</h2>
+{% if c.k %}<div class="metrics"><div>Участки<b>{{ c.n }}</b></div><div>Группы<b>{{ c.k }}</b></div><div>Размерность<b>{{ c.original }} → {{ c.dim }}</b></div></div>{% endif %}
+<p class="mt-3">{{ c.message }}</p>
+<div class="between border-top pt-3">{% url 'projects:vote_job' project.uuid c.job.uuid as target %}<a href="{{ target }}">Открыть результат →</a>{% if c.k %}<a class="text-secondary" href="{{ target }}#selection">Отбор признаков</a>{% endif %}</div>
+</section></div>
+{% empty %}<p>Здесь появятся результаты анализа.</p>{% endfor %}</div>
+{% if versions %}<details class="project-tools"><summary>Недавние файлы</summary>{% for v in versions %}<a href="{% url 'projects:vote_version' project.uuid v.uuid %}">{{ v.filename }}</a>{% endfor %}</details>{% endif %}
 <details class="project-tools"><summary>Управление проектом</summary>
   <a href="{% url 'projects:members' project.uuid %}">Участники</a>
   <a href="{% url 'projects:audit' project.uuid %}">Журнал действий</a>

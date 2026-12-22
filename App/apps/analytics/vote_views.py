@@ -2,7 +2,7 @@ from uuid import UUID, uuid4
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -11,8 +11,10 @@ from apps.audit.services import log_event
 from apps.common.access import get_visible_project
 from apps.datasets.models import VoteVersion
 from apps.reports.checks import export_applied, export_check
+from apps.reports.interface import names_for, ui_context
 from apps.reports.vote_results import VoteResults, research_details
 from apps.reports.vote_xlsx import workbook_bytes
+from ballot.schema import BRANCHES
 
 from .vote_jobs import CHECKS, State, cancel, get_job, submit
 
@@ -59,6 +61,7 @@ def detail(request, project_uuid, job_uuid):
         data = view.data
         rows = data["report"]["accepted"]
         ctx.update(notice=view.notice, campaign=data["campaign"], report=data["report"], filename=job.version.filename)
+        ctx.update(branch=BRANCHES[data["campaign"]["branch"]], stages=list(view.parts))
         votes = data["mapping"]["votes"]
         op = job.request_data["operation"]
         if op == "apply" and "apply" in view.parts:
@@ -75,6 +78,7 @@ def detail(request, project_uuid, job_uuid):
             ]
             ctx.update(
                 applied=applied,
+                composition=names_for(applied["mask"], [view.positions[i] for i in applied["order"]]),
                 applied_dim=view.dimension,
                 applied_rows=Paginator(entries, 50).get_page(request.GET.get("page")),
                 can_export=True,
@@ -89,6 +93,18 @@ def detail(request, project_uuid, job_uuid):
                     request_data__parent=str(job.uuid), request_data__operation__in=list(CHECKS)
                 )
             ]
+            last = next(
+                (r for r, title in ctx["related"] if r.state == State.DONE and r.request_data["operation"] == "ha"),
+                None,
+            )
+            if last:
+                try:
+                    stability = VoteResults(last).parts["ha"]["summary"]
+                    working = next(x for x in stability if x["v"] == (4 if op == "duma" else 1))
+                    if working["labels"] == view.active["labels"] and working["mask"] == view.active["mask"]:
+                        ctx.update(stability=working, stability_job=last, proposal_check=stability[1])
+                except ValueError:
+                    ctx["stability_error"] = True
         for phase, result in view.parts.items():
             if phase == "holdout":
                 ctx["holdout"] = result
@@ -149,13 +165,39 @@ def detail(request, project_uuid, job_uuid):
         if "tree" in view.parts or "proposal" in view.parts:
             ctx["research"] = research_details(view.parts, view.positions)
         if view.active:
-            ctx.update(chart=view.chart, can_export=job.state == State.DONE)
+            ui = ui_context(view, request.GET)
+            ctx.update(ui=ui, chart={**view.chart, "positions": ui["labels"]}, can_export=job.state == State.DONE)
+            group_filter = request.GET.get("filter", "")
+            sort = request.GET.get("sort", "line")
+            ctx.update(group_filter=group_filter, sort=sort)
             q = request.GET.get("q", "").strip()
             entries = [
                 (row, y + 1, z)
                 for row, y, z in zip(rows, view.active["labels"], view.coords, strict=True)
+                if not group_filter or str(y + 1) == group_filter
                 if q.casefold() in row["label"].casefold() or q == str(row["line"])
             ]
+            if sort == "label":
+                entries.sort(key=lambda item: item[0]["label"].casefold())
+            elif sort == "group":
+                entries.sort(key=lambda item: item[1])
+            elif sort == "votes":
+                entries.sort(key=lambda item: -sum(item[0]["counts"]))
+            if view.profiles:
+                for row, y, _z in entries:
+                    if str(row["line"]) == request.GET.get("unit"):
+                        if "stability" in ctx and ctx["stability"]["k"] > 1:
+                            ctx["reliable"] = ctx["stability"]["flags"][rows.index(row)]
+                        actual = [n / sum(row["counts"]) for n in row["counts"]]
+                        ctx.update(
+                            unit=row,
+                            unit_group=y,
+                            unit_profile=[
+                                (name, p, ref, p - ref)
+                                for name, p, ref in zip(ui["labels"], actual, view.profiles[y - 1][1], strict=True)
+                            ],
+                        )
+                        break
             ctx.update(
                 positions=view.positions,
                 q=q,
@@ -209,6 +251,7 @@ def apply_saved(request, project_uuid, job_uuid):
     ctx = dict(project=project, job=source, versions=project.vote_versions.defer("snapshot"), request_id=uuid4())
     try:
         ctx["model"] = load_model(source)
+        ctx["composition"] = names_for(ctx["model"]["mask"], ctx["model"]["positions"])
         if request.method == "POST":
             if request.POST.get("confirm") != "yes":
                 raise ValueError("Подтвердите совпадение смысла всех позиций.")
@@ -236,6 +279,15 @@ def compare_jobs(request, project_uuid, job_uuid):
         .select_related("version")
         .defer("version__snapshot")
     )
+    options = sorted(
+        options,
+        key=lambda j: (
+            j.version_id != first.version_id,
+            j.version.input_sha != first.version.input_sha,
+            j.request_data["operation"] != first.request_data["operation"],
+            j.state != State.DONE,
+        ),
+    )
     ctx = dict(project=project, job=first, options=[(r, TITLES[r.request_data["operation"]]) for r in options])
     if request.GET.get("other"):
         try:
@@ -243,7 +295,46 @@ def compare_jobs(request, project_uuid, job_uuid):
             if first.pk == other.pk:
                 raise ValueError
             ctx["columns"] = [describe_job(r) for r in (first, other)]
+            for col in ctx["columns"]:
+                col["branch"] = BRANCHES[col["campaign"]["branch"]]
+                if col.get("mask"):
+                    col["composition"] = names_for(col["mask"], col["positions"])
+                    if col.get("proposal") or col["job"].request_data["operation"] == "duma":
+                        col["recommendation"] = names_for(col.get("proposal") or col["mask"], col["positions"])
             ctx.update(compare(*ctx["columns"]), other=other)
         except ValueError:
             return HttpResponse("Выберите два разных запуска с проверяемыми данными.", status=409)
     return render(request, "datasets/compare.html", ctx)
+
+
+@login_required
+@never_cache
+@require_GET
+def engineering(request, project_uuid, job_uuid):
+    """Only verified, completed phases. Keep large payloads off the overview."""
+    project = get_visible_project(request.user, project_uuid)
+    job = get_job(request.user, project, job_uuid)
+    if job.state != State.DONE:
+        return HttpResponse("Запуск не завершён.", status=409)
+    try:
+        view = VoteResults(job)
+    except ValueError:
+        return HttpResponse("Нарушена целостность результата.", status=409)
+    data = dict(
+        job=job.uuid,
+        version=job.version.uuid,
+        filename=job.version.filename,
+        request=job.request_data,
+        request_id=job.request_id,
+        started=job.started,
+        ended=job.ended,
+        snapshot=view.data,
+        phases=view.parts,
+        checksums=dict(job.parts.values_list("phase", "sha")),
+    )
+    response = JsonResponse(data, json_dumps_params={"ensure_ascii": False})
+    response["Content-Disposition"] = f'attachment; filename="uik_{job.uuid}.json"'
+    log_event(
+        request.user, "export_json", project=project, object_type="VoteJob", object_uuid=str(job.uuid), request=request
+    )
+    return response

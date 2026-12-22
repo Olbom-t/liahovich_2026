@@ -12,7 +12,7 @@
 </head>
 <body class="vote-app {% block body_class %}{% endblock %}">
 {% block chrome %}
-<nav class="navbar navbar-expand-md app-nav" data-bs-theme="dark" aria-label="Основное меню">
+<nav class="navbar navbar-expand-lg app-nav" data-bs-theme="dark" aria-label="Основное меню">
   <div class="container">
     <a class="navbar-brand" href="{% url 'projects:dashboard' %}">
       {% include "includes/mark.html" %}
@@ -24,11 +24,14 @@
     </button>
     <div class="collapse navbar-collapse" id="appNav">
       <div class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
-        <a class="nav-link" href="{% url 'projects:dashboard' %}">Проекты</a>
-        {% if user_is_admin %}
-        <a class="nav-link" href="{% url 'accounts:users' %}">Пользователи</a>
+        <a class="nav-link" href="{% url 'projects:dashboard' %}">Главная</a>
+        {% if analyst or not project and user.role != 'viewer' or user_is_admin %}
+        <a class="nav-link" href="{% if project %}{% url 'projects:votes' project.uuid %}{% else %}{% url 'projects:dashboard' %}?section=new{% endif %}">Новый анализ</a>
+        <a class="nav-link" href="{% if project %}{% url 'projects:detail' project.uuid %}{% else %}{% url 'projects:dashboard' %}{% endif %}?section=history">История</a>
         {% endif %}
-        <span class="navbar-text user-chip">{{ user.username }} · {{ user.get_role_display }}</span>
+        <a class="nav-link" href="{% url 'projects:dashboard' %}?section=projects">Проекты</a>
+        <a class="nav-link" href="{% url 'projects:dashboard' %}?section=help">Справка</a>
+        {% if user_is_admin %}<details class="user-chip"><summary class="text-white">Управление</summary><a class="text-white" href="{% url 'accounts:users' %}">Пользователи</a></details>{% else %}<span class="user-chip">{{ user.username }}</span>{% endif %}
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
           <button class="btn btn-ghost btn-sm">Выйти</button>
@@ -44,7 +47,7 @@
       <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
     {% endfor %}
   {% endif %}
-  {% if project and request.resolver_match.url_name != 'detail' and request.resolver_match.url_name != 'votes' and request.resolver_match.url_name != 'vote_version' and request.resolver_match.url_name != 'vote_versions' %}
+  {% if project and request.resolver_match.url_name != 'dashboard' and request.resolver_match.url_name != 'vote_job' and request.resolver_match.url_name != 'detail' and request.resolver_match.url_name != 'votes' and request.resolver_match.url_name != 'vote_version' and request.resolver_match.url_name != 'vote_versions' %}
   <a class="project-return" href="{% url 'projects:detail' project.uuid %}">{{ project.name }}</a><span class="trail-separator" aria-hidden="true">/</span>
   {% endif %}
   {% block content %}{% endblock %}

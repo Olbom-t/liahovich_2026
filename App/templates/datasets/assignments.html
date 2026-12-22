@@ -1,20 +1,12 @@
-<section class="vote-box">
-<h2>Группы и назначения · {{ report.accepted|length }} УИК</h2>
-<p>Индивидуальная надёжность определяется отдельно в проверке HA.</p>
-{% if profiles %}<details>
-<summary>Средние полные профили · доли от 0 до 1</summary>
-<div class="table-responsive"><table class="table">
-<thead><tr><th>Группа</th><th>УИК</th>{% if tree %}<th>Осей G3</th>{% endif %}{% for name in positions %}<th>{{ name }}</th>{% endfor %}</tr></thead>
-<tbody>{% for size,means,d in profiles %}<tr><th>{{ forloop.counter }}</th><td>{{ size }}</td>{% if tree %}<td>{{ d }}</td>{% endif %}{% for mean in means %}<td>{{ mean|floatformat:5 }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
-<form id="rows" class="d-flex gap-2 my-3" method="get" action="#rows">
-<input class="form-control" name="q" value="{{ q }}" aria-label="Обозначение УИК или номер строки" placeholder="Обозначение УИК или номер строки">
-<button class="btn btn-outline-primary">Найти</button><a class="btn btn-link" href="?q=#rows">Сбросить</a></form>
-<div class="table-responsive"><table class="table">
-<thead><tr><th>Строка</th><th>УИК</th><th>Группа</th>{% if tree %}<th>Координаты G3</th>{% endif %}</tr></thead>
-<tbody>{% for row,g,z in entries %}<tr><td>{{ row.line }}</td><td>{{ row.label }}</td><td>{{ g }}</td>{% if tree %}<td>{% for v in z %}{{ v|floatformat:6 }} {% empty %}{% if dictionary %}Нет осей{% else %}Нет данных{% endif %}{% endfor %}</td>{% endif %}</tr>
-{% empty %}<tr><td colspan="3">Совпадений нет.</td></tr>{% endfor %}</tbody>
-</table></div>
-{% if entries.has_previous %}<a href="?q={{ q|urlencode }}&amp;page={{ entries.previous_page_number }}#rows">Назад</a>{% endif %}
+<section class="surface"><h2>Группы и назначения · {{ report.accepted|length }} УИК</h2>
+<form id="rows" class="tools my-3" method="get" action="#rows">
+<input class="form-control" name="q" value="{{ q }}" aria-label="Обозначение УИК или номер строки" placeholder="Номер УИК или строка">
+<select class="form-select" name="filter" aria-label="Группа"><option value="">Все группы</option>{% for i,n in ui.splits %}<option value="{{ i }}" {% if i|stringformat:"s" == group_filter %}selected{% endif %}>Группа {{ i }} ({{ n }})</option>{% endfor %}</select>
+<select name="sort" class="form-select" aria-label="Сортировка"><option value="line">Как в файле</option><option value="label" {% if sort == 'label' %}selected{% endif %}>По названию</option><option value="group" {% if sort == 'group' %}selected{% endif %}>По группе</option><option value="votes" {% if sort == 'votes' %}selected{% endif %}>По числу голосов ↓</option></select>
+<button class="btn btn-primary">Найти</button><a class="btn btn-link" href="?q=#rows">Сбросить</a></form>
+{% if unit %}<div class="vote-hint"><h3>{{ unit.label }} · группа {{ unit_group }}</h3>{% if reliable != None %}<p>Надёжность назначения {{ reliable|yesno:"подтверждена,не подтверждена" }} по проверке № {{ stability_job.pk }}.</p>{% endif %}{% include "datasets/profile.html" with items=unit_profile relative="Среднее группы" %}</div>{% endif %}
+<div class="table-responsive"><table class="table"><thead><tr><th>Строка</th><th>УИК</th><th>Группа</th>{% if tree %}<th>Координаты G3</th>{% endif %}</tr></thead>
+<tbody>{% for row,g,z in entries %}<tr><td>{{ row.line }}</td><td><a href="{% querystring unit=row.line %}#rows">{{ row.label }}</a></td><td>{{ g }}</td>{% if tree %}<td>{% for v in z %}{{ v|floatformat:4 }} {% empty %}Нет осей{% endfor %}</td>{% endif %}</tr>{% empty %}<tr><td colspan="3">Совпадений нет.</td></tr>{% endfor %}</tbody></table></div>
+{% if entries.has_previous %}<a href="{% querystring page=entries.previous_page_number unit=None %}#rows">Назад</a>{% endif %}
 Страница {{ entries.number }} из {{ entries.paginator.num_pages }} · найдено {{ entries.paginator.count }}
-{% if entries.has_next %}<a href="?q={{ q|urlencode }}&amp;page={{ entries.next_page_number }}#rows">Далее</a>{% endif %}
-</section>
+{% if entries.has_next %}<a href="{% querystring page=entries.next_page_number unit=None %}#rows">Далее</a>{% endif %}</section>

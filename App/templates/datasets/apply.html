@@ -5,14 +5,14 @@
 <h1 class="my-3">Применение модели · {{ job.pk }}</h1>
 {% if problem %}<p role="alert" class="alert alert-warning">{{ problem }}</p>{% endif %}
 {% if model %}{% if model.notice %}<p class="alert alert-warning">{{ model.notice }}</p>{% endif %}
-<p>{{ model.campaign.name }} · {{ model.campaign.year }} · {{ model.campaign.region }} · состав {{ model.mask }}</p>
+<p>{{ model.campaign.name }} · {{ model.campaign.year }} · {{ model.campaign.region }}</p>{% include "datasets/composition.html" with parts=composition %}
 <ol>{% for name in model.positions %}<li>{{ name }}</li>{% endfor %}</ol>
 <p>Выберите сохранённую версию этого проекта или <a href="{% url 'projects:votes' project.uuid %}">загрузите новые УИК</a>. Нужны все позиции, включая пропущенные в составе. Порядок будет восстановлен по названиям.</p>
 <form class="vote-box" method="post">{% csrf_token %}
 <input type="hidden" name="request_id" value="{{ request_id }}">
 <label for="target">Версия данных</label>
 <select id="target" name="target" required class="form-select my-2"><option value="">Выберите файл</option>
-{% for v in versions %}<option value="{{ v.uuid }}">{{ v.filename }} · {{ v.created_at|date:"d.m.Y H:i" }} · {{ v.uuid }}{% if v.pk == job.version_id %} · обучающая версия{% endif %}</option>{% endfor %}</select>
+{% for v in versions %}<option value="{{ v.uuid }}">{{ v.filename }} · {{ v.created_at|date:"d.m.Y H:i" }} · версия № {{ v.pk }}{% if v.pk == job.version_id %} · обучающая версия{% endif %}</option>{% endfor %}</select>
 <label><input required name="confirm" type="checkbox" value="yes"> Подтверждаю совпадение кампании, региона и смысла всех позиций в выбранной версии.</label>
 <button class="btn btn-primary mt-3 d-block">Назначить без переобучения</button></form>
 {% endif %}

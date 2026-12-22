@@ -38,7 +38,7 @@
   {% if not version %}
   {% if save_proof %}<button class="btn btn-primary mb-3" form="map" name="action" value="save">Сохранить версию в проекте</button>{% endif %}
   <p class="small">Проверка временная. После изменений подтвердите столбцы ещё раз.</p>
-  {% if unavailable %}<p class="vote-hint">{{ unavailable }}</p>{% endif %}
+  <details><summary>Предварительный контроль полного профиля</summary>{% if unavailable %}<p class="vote-hint">{{ unavailable }}</p>{% endif %}
   {% if proof and not result %}
     <div class="vote-hint mb-3">
       {% if not version %}{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}{% endif %}
@@ -47,6 +47,6 @@
       <button form="map" class="btn btn-primary" name="action" value="control">Рассчитать полный контроль</button>
     </div>
   {% endif %}
-  <a href="#map">Исправить сопоставление</a>
+  </details><a href="#map">Исправить сопоставление</a>
   {% endif %}
 </section>

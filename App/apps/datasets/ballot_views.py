@@ -2,12 +2,13 @@
 
 import re
 from secrets import token_hex
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.cache.backends.locmem import LocMemCache
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.cache import never_cache
@@ -27,11 +28,22 @@ drafts = LocMemCache("votes-v1", {"TIMEOUT": 900, "OPTIONS": {"MAX_ENTRIES": 4, 
 roles = {"skip": "Пропустить", "id": "УИК", "vote": "Голоса", "total": "Итого"}
 
 
+def position_type(title):
+    if re.search(r"%|процент|явка|недействительн|служебн", title, re.I):
+        return None
+    if re.match(r"^(?:\d+[.)]\s*)?(?:(?:всероссийская )?политическая )?партия\b", title, re.I):
+        return "duma"
+    if re.fullmatch(r"[А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+(?:ич|на)", title):
+        return "president"
+    return None
+
+
 def columns(table, post):
+    types = [position_type(h.strip()) for h in table.headers]
     order = 0
     for i, header in enumerate(table.headers):
         title = header.strip()
-        role = {"уик": "id", "итого": "total"}.get(title.casefold(), "skip")
+        role = {"уик": "id", "uik": "id", "номер уик": "id", "итого": "total"}.get(title.casefold(), "skip")
         prefix, sep, suffix = title.partition("|")
         if (
             sep
@@ -40,6 +52,13 @@ def columns(table, post):
         ):
             role = "vote"
             title = suffix.strip()
+        elif (
+            types[i]
+            and types.count(types[i]) >= 4
+            and all(re.fullmatch(r"[0-9]+", str(row[i]).strip()) for _, row in table.rows[:3])
+        ):
+            role = "vote"
+        if role == "vote":
             order += 1
         yield dict(
             index=i,
@@ -154,7 +173,25 @@ def preview(request, ctx):
         raise
     cols = list(columns(table, post if action not in ("upload", "read") else {}))
     ctx.update(table=table, options=table, sheets=table.sheets, cols=cols, roles=roles, branches=BRANCHES)
-    if action in ("check", "control", "save") or "page" in post:
+    voting = [c for c in cols if c["role"] == "vote"]
+    kinds = {position_type(c["name"]) for c in voting}
+    default_branch = next(iter(kinds)) if len(kinds) == 1 else ""
+    region = ""
+    for col in cols:
+        if col["header"].strip().casefold() in ("region", "регион", "субъект рф"):
+            values = {str(row[col["index"]]).strip() for _, row in table.rows}
+            if len(values) == 1:
+                region = values.pop()
+            break
+    ctx.update(
+        visible=[c for c in cols if c["role"] != "skip"],
+        skipped=[c for c in cols if c["role"] == "skip"],
+        branch=post.get("branch", default_branch),
+        region=post.get("region", region),
+        widths={k: list(v) for k, v in EXPERIMENTAL.items()},
+        warning=NOTICE,
+    )
+    if action in ("check", "control", "save", "analyze") or "page" in post:
         ctx["campaign"], ctx["mapping"] = confirmed(cols, post)
         report = validate(table, ctx["mapping"], ctx["campaign"].branch)
         if len(ctx["mapping"].votes) in EXPERIMENTAL[ctx["campaign"].branch]:
@@ -173,6 +210,20 @@ def preview(request, ctx):
                 )
             )
             ctx["save_proof"] = salted_hmac("votes-save", proof, algorithm="sha256").hexdigest()
+            if action == "analyze" and report.eligible:
+                if report.issues and not constant_time_compare(post.get("save_proof", ""), ctx["save_proof"]):
+                    ctx["problem"] = (
+                        "Есть предупреждения или исключённые строки. Проверьте их перед повторным нажатием «Начать анализ»."
+                    )
+                else:
+                    from apps.analytics.vote_jobs import submit
+
+                    with transaction.atomic():
+                        version = save_version(ctx, raw, request.user)
+                        job = submit(version, request.user, UUID(token), operation=ctx["campaign"].branch)
+                    drafts.delete(key)
+                    ctx["job"] = job
+                    return version
             if action == "save":
                 if not constant_time_compare(post.get("save_proof", ""), ctx["save_proof"]):
                     raise ValueError("Настройки изменились. Подтвердите их повторно перед сохранением.")
@@ -190,6 +241,8 @@ def wizard(request, project_uuid):
     if request.method == "POST":
         try:
             version = preview(request, ctx)
+            if ctx.get("job"):
+                return redirect("projects:vote_job", project.uuid, ctx["job"].uuid)
             if version:
                 return redirect("projects:vote_version", project.uuid, version.uuid)
         except ValueError as exc:

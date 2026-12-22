@@ -1,0 +1,3 @@
+{% load metrics %}
+<div class="table-responsive"><table class="table"><thead><tr><th>Позиция</th><th>Доля</th><th>{{ relative }}</th><th>Отклонение</th></tr></thead>
+<tbody>{% for name,p,ref,d in items %}<tr><td>{{ name }}</td><td>{{ p|pct }}</td><td>{{ ref|pct }}</td><td>{% if d > 0 %}+{% endif %}{{ d|pp }}</td></tr>{% endfor %}</tbody></table></div>

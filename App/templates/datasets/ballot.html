@@ -1,11 +1,9 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Импорт голосов · {{ project.name }}{% endblock %}
 {% block content %}
-<a class="small" href="{% url 'projects:detail' project.uuid %}">← {{ project.name }}</a>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-3">
-  <h1 class="mb-0">Импорт голосов</h1>
-  <div class="vote-steps">1 &nbsp;Данные　→　2 &nbsp;Проверка{% if proof %}　→　3 &nbsp;Контроль{% endif %}</div>
-</div>
+<div class="between mb-3"><h1>{% if token %}Проверьте столбцы{% else %}Новый анализ{% endif %}</h1>
+{% if token %}<span>{{ filename }} · <a href="{{ request.path }}">Выбрать другой файл</a></span>{% else %}<a href="{% url 'projects:detail' project.uuid %}">← {{ project.name }}</a>{% endif %}</div>
 {% if problem %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endif %}
 {% if result %}{% include "datasets/control.html" %}{% endif %}
 {% if report %}{% include "datasets/ballot_report.html" %}{% endif %}
@@ -27,10 +25,7 @@
 {% include "datasets/samples.html" %}</div></aside>
 </div>
 {% else %}
-<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-  <b>{{ filename }}</b><a href="{{ request.path }}">Выбрать другой файл</a>
-</div>
-<form method="post" class="vote-box mb-3">
+<details class="mb-2" {% if not table %}open{% endif %}><summary>Параметры импорта</summary><form method="post" class="vote-box mb-3">
   {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
   <div class="d-flex flex-wrap align-items-end gap-3">
     <label>Строка заголовков<input type="number" min="1" max="10000" required name="header" value="{{ header }}" class="form-control"></label>
@@ -42,7 +37,7 @@
     {% endif %}
     <button class="btn btn-outline-primary" name="action" value="read">Перечитать и сбросить роли</button>
   </div>
-</form>
+</form></details>
 {% if table %}
 <form method="post" id="map" class="vote-box">
   {% csrf_token %}
@@ -50,27 +45,24 @@
   {% if save_proof %}<input type="hidden" name="save_proof" value="{{ save_proof }}">{% endif %}
   {% if proof %}<input type="hidden" name="proof" value="{{ proof }}">{% endif %}
   <input type="hidden" name="sheet" value="{{ table.sheet }}"><input type="hidden" name="encoding" value="{{ table.encoding }}"><input type="hidden" name="separator" value="{{ table.separator }}">
-  <h2>Кампания и регион</h2>
+
   <div class="row g-3">
-    <label class="col-md-4">Вид выборов<select class="form-select" name="branch" required><option value="">Выберите вид</option>{% for k,v in branches.items %}<option value="{{ k }}" {% if k == request.POST.branch %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="col-md-4">Вид выборов<select class="form-select" name="branch" required><option value="">Выберите вид</option>{% for k,v in branches.items %}<option value="{{ k }}" {% if k == branch %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label class="col-md-3">Кампания<input class="form-control" name="campaign" maxlength="200" value="{{ request.POST.campaign }}" required></label>
     <label class="col-md-2">Год<input class="form-control" name="year" type="number" min="1000" max="9999" value="{{ request.POST.year }}" required></label>
-    <label class="col-md-3">Регион<input class="form-control" name="region" maxlength="200" value="{{ request.POST.region }}" required></label>
+    <label class="col-md-3">Регион<input class="form-control" name="region" maxlength="200" value="{{ region }}" required></label>
   </div>
-  <h2 class="mt-4">Столбцы таблицы <small>· {{ table.rows|length }} строк</small></h2>
-  <p>Выберите один столбец УИК. Для голосов проверьте названия и порядок в бюллетене от 1. Проценты и служебные поля пропустите.</p>
-  <div class="table-responsive">
-    <table class="table align-middle"><thead><tr><th>№</th><th>Заголовок</th><th>Первые значения</th><th>Роль</th><th>Порядок</th><th>Название позиции</th></tr></thead>
-    <tbody>{% for c in cols %}<tr>
-      <td>{{ forloop.counter }}</td><th scope="row">{{ c.header|default:"Без названия" }}</th>
-      <td>{% for v in c.examples %}{{ v|default:"(пусто)" }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
-      <td><select class="form-select" name="role{{ c.index }}" aria-label="Роль {{ forloop.counter }}">{% for k,v in roles.items %}<option value="{{ k }}" {% if k == c.role %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
-      <td><input class="form-control" type="text" inputmode="numeric" name="order{{ c.index }}" value="{{ c.order }}" aria-label="Порядок {{ forloop.counter }}"></td>
-      <td><input class="form-control" name="name{{ c.index }}" value="{{ c.name }}" aria-label="Название {{ forloop.counter }}"></td>
-    </tr>{% endfor %}</tbody></table>
-  </div>
-  <button class="btn btn-primary" name="action" value="check">Подтвердить и проверить</button>
+  <h2 class="mt-3 mb-1">Сопоставление столбцов <small>· {{ table.rows|length }} строк</small></h2>
+  <p class="small mb-2">Проверьте номер УИК, названия и порядок позиций. Пропустите проценты и служебные поля.</p>
+  {% include "datasets/column_rows.html" with items=visible %}
+  {% if skipped %}<details class="mb-3"><summary>Служебные и пропускаемые столбцы ({{ skipped|length }})</summary>
+  {% include "datasets/column_rows.html" with items=skipped %}</details>{% endif %}
+  {{ widths|json_script:"widths" }}
+  <p id="experimental" class="alert alert-warning" hidden>{{ warning }}</p>
+  <div class="between launch"><button class="btn btn-outline-primary" name="action" value="check">Проверить без запуска</button>
+  <button class="btn btn-primary" name="action" value="analyze">Начать анализ →</button></div>
 </form>
 {% endif %}
 {% endif %}
 {% endblock %}
+{% block extra_js %}<script src="{% static 'mapping.js' %}"></script>{% endblock %}
