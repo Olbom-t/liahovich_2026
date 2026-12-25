@@ -3,7 +3,7 @@
 import re
 from statistics import mean
 
-from ballot.schema import BRANCHES
+from ballot.policy import KINDS, PROCEDURES, election
 from ballot.tree_bank import blocks_for
 
 from .compare_votes import TITLES
@@ -43,7 +43,10 @@ def result_card(job):
             job=job,
             region=c["region"],
             year=c["year"],
-            title=BRANCHES[c["branch"]],
+            title=KINDS[election(c)]
+            + " · "
+            + PROCEDURES[v.procedure]
+            + (" · технический пример" if v.data.get("technical") else ""),
             message=TITLES[job.request_data["operation"]],
         )
         if v.active and job.state == "done":
@@ -112,6 +115,8 @@ def ui_context(v, params):
     if v.profiles:
         profile = [(name, p, ref, p - ref) for name, p, ref in zip(labels, v.profiles[g][1], regional, strict=True)]
     return dict(
+        constant=v.constant,
+        limitations=v.limitations,
         original=m - 1,
         dim=v.dimension,
         reduction=1 - v.dimension / (m - 1),

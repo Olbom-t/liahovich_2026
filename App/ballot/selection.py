@@ -9,7 +9,7 @@ from ballot.control import fits
 from ballot.distance import rank, shares, tv
 from ballot.metrics import describe
 from ballot.stability import adjusted_rand
-from ballot.widths import budgets, supported
+from ballot.widths import budgets, permitted
 
 CRITERIA = {"q": 1, "c10": -1, "sil": -1, "unjustified": 1, "loss": 1, "stability": -1}
 
@@ -101,16 +101,17 @@ def effects(x, config, progress=None):
 
     for j in range(width):
         measure([j])
-    for pair in combinations(sorted(np.argsort(p.mean(0), kind="stable")[:4].tolist()), 2):
+    q = min(4, width)
+    for pair in combinations(sorted(np.argsort(p.mean(0), kind="stable")[:q].tolist()), 2):
         measure(pair)
         measure(pair, True)
     return result
 
 
-def nominate(x, operations):
+def nominate(x, operations, *, technical=False):
     p = shares(x)
     width = p.shape[1]
-    if not (supported("president", width) or supported("duma", width)):
+    if not (permitted("president", width, technical=technical) or permitted("duma", width, technical=technical)):
         raise ValueError("Нет проверенного бюджета.")
     singles = sorted((r for r in operations if r["operation"] == "omit_one"), key=lambda r: r["indices"][0])
     if [r["indices"] for r in singles] != [[i] for i in range(width)]:

@@ -3,7 +3,8 @@
 from apps.analytics.models import VoteJob
 from apps.datasets.versions import digest, verified
 from apps.reports.vote_results import VoteResults
-from ballot.application import compatible, metadata
+from ballot.application import compatible, metadata, model_procedure
+from ballot.policy import procedure
 
 
 def load_model(job):
@@ -14,7 +15,12 @@ def load_model(job):
         view.comparison()
     source = view.active
     model = dict(
-        **metadata(view.data["campaign"]["branch"], len(view.positions)),
+        **metadata(
+            view.procedure,
+            len(view.positions),
+            campaign=view.data["campaign"],
+            technical=view.data.get("technical", False),
+        ),
         job=str(job.uuid),
         version=str(job.version.uuid),
         input_sha=job.version.input_sha,
@@ -35,12 +41,22 @@ def load_model(job):
     return model
 
 
+def verify_target(parent, target, model):
+    data = verified(target)
+    if bool(data.get("technical")) != bool(model.get("technical")):
+        raise ValueError("Нельзя переносить технический результат.")
+    if parent.version_id != target.pk and (
+        parent.version.snapshot["mapping"].get("conditional") or data["mapping"].get("conditional")
+    ):
+        raise ValueError("Условные названия не подтверждают совпадение позиций в другом файле.")
+    compatible(model, data["campaign"], [name for _, name in data["mapping"]["votes"]])
+
+
 def model_spec(parent, target):
     if not parent or parent.version.project_id != target.project_id:
         raise ValueError("Нужна модель этого проекта.")
     model = load_model(parent)
-    data = verified(target)
-    compatible(model, data["campaign"], [name for _, name in data["mapping"]["votes"]])
+    verify_target(parent, target, model)
     return dict(model_schema=model["schema"], model_sha=digest(model), parent=str(parent.uuid))
 
 
@@ -53,6 +69,9 @@ def checked_model(job):
     if not parent:
         raise ValueError("Не найдена модель проекта.")
     model = load_model(parent)
+    verify_target(parent, job.version, model)
+    if procedure(job.version.snapshot, job.request_data) != model_procedure(model):
+        raise ValueError("Различаются процедуры применения модели.")
     if job.request_data.get("model_schema") != model["schema"] or digest(model) != job.request_data["model_sha"]:
         raise ValueError("Сохранённая модель изменилась.")
     return model

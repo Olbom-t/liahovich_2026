@@ -5,8 +5,8 @@ from collections import Counter
 from apps.analytics.vote_jobs import State, read_results
 from apps.datasets.versions import verified
 from ballot.distance import rank
+from ballot.policy import notice, procedure
 from ballot.tree_bank import blocks_for
-from ballot.widths import EXPERIMENTAL, NOTICE
 
 
 class VoteResults:
@@ -17,8 +17,9 @@ class VoteResults:
         self.positions = [name for _, name in self.data["mapping"]["votes"]]
         self.parts = read_results(job)
         self.active = self.parts.get("strict") or self.parts.get("tree") or self.parts.get("full")
-        self.experimental = len(self.positions) in EXPERIMENTAL[self.data["campaign"]["branch"]]
-        self.notice = NOTICE if self.experimental else ""
+        self.procedure = procedure(self.data, job.request_data)
+        self.notice = notice(self.data, self.procedure)
+        self.experimental = bool(self.notice)
         if self.job.request_data["operation"] == "holdout" and "holdout" in self.parts:
             self.active, _ = self.comparison()
         self.profiles = []
@@ -53,6 +54,38 @@ class VoteResults:
             raise ValueError("Нарушена размерность результата.")
         if models and any(len(z) != dims[y] for z, y in zip(self.coords, result["labels"], strict=True)):
             raise ValueError("Координаты не соответствуют группам.")
+
+    @property
+    def constant(self):
+        # Exact fractions, including equal profiles with different turnout.
+        first = self.rows[0]["counts"]
+        n = sum(first)
+        for row in self.rows[1:]:
+            counts = row["counts"]
+            total = sum(counts)
+            if any(a * total != b * n for a, b in zip(first, counts, strict=True)):
+                return False
+        return True
+
+    @property
+    def limitations(self):
+        notes = []
+        if self.constant:
+            notes.append(
+                "Доли голосов одинаковы во всех УИК. Формальное разбиение не свидетельствует "
+                "о различиях профилей. Силуэт не интерпретируется."
+            )
+        if self.active:
+            k = len(self.active["sizes"])
+            if k == 1:
+                notes.append("Один лист. Силуэт и межгрупповая устойчивость не определены.")
+            if "tree" in self.parts and k > 80:
+                notes.append("Более 80 листьев. FULL показан вне диапазона ранжирования дерева.")
+            if any(dim == 0 for _, _, dim in self.profiles):
+                notes.append("В группах без осей G3 профиль восстанавливается по среднему группы.")
+            if self.active.get("reason", "").startswith("unsupported_"):
+                notes.append("Ни одна настройка не прошла фильтр поддержки. Показано резервное разбиение.")
+        return notes
 
     @property
     def chart(self):

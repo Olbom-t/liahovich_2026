@@ -52,6 +52,8 @@ def verdict(candidate, records):
 def verify_holdout(counts, names, control, proposal, seed_id, progress=None):
     """Reuse the frozen bank, never use held-out rows to nominate alternatives."""
     x = checked(counts, training=True)
+    if control.technical:
+        raise ValueError("Проверка 12+12 вне технического протокола.")
     bank = nominate(x, proposal["operations"])
     native, baseline = measurements(x, control, bank, progress=progress)
     by_mask = {row["mask"]: row for row in native}
@@ -94,6 +96,8 @@ def require_cm(x):
 
 def assess(x, names, control, progress=None):
     require_cm(x)
+    if control.technical:
+        raise ValueError("CM1.2-D неприменим к техническому контролю.")
     cfg = (control.chosen["alg"], control.chosen["k"])
     bank = nominate(x, effects(x, cfg, progress))
     return internal(x, names, control, bank, progress)
@@ -109,6 +113,8 @@ def assignment(x, control, assessment, mask):
 
 def external(x, names, base, original, seed_id, progress):
     require_cm(x)
+    if base.technical:
+        raise ValueError("CM1.2-D неприменим к техническому контролю.")
     records = []
     for model in MODELS:
         for j in range(16):

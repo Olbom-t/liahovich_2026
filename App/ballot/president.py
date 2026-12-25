@@ -67,7 +67,7 @@ def measurements(x, control, bank, original=None, rep=0, progress=None, *, detai
     return records, fits
 
 
-def _replay(x, names, bank, baseline, seed_id, model, j, progress):
+def _replay(x, names, bank, baseline, seed_id, model, j, progress, *, technical=False):
     seed = replay_seed(seed_id, model, j)
     prefix = f"Повтор {'H' if model == 'hyper' else 'M'} {j + 1}"
     notify(progress, prefix)
@@ -77,16 +77,16 @@ def _replay(x, names, bank, baseline, seed_id, model, j, progress):
         notify(progress, f"{prefix} · {message}")
 
     # Evaluate the complete grid. This also covers every setting required by evaluate_outer.
-    ref = full_control(perturbed, names, progress=step)
+    ref = full_control(perturbed, names, progress=step, technical=technical)
     rows, _ = measurements(perturbed, ref, bank, baseline, j, step)
     return [dict(row, model=model, rep=j, seed=seed) for row in rows]
 
 
-def replays(x, names, bank, baseline, seed_id, indices, progress=None):
+def replays(x, names, bank, baseline, seed_id, indices, progress=None, *, technical=False):
     records = []
     for model in ("hyper", "multi"):
         for j in indices:
-            records.extend(_replay(x, names, bank, baseline, seed_id, model, j, progress))
+            records.extend(_replay(x, names, bank, baseline, seed_id, model, j, progress, technical=technical))
     return records
 
 
@@ -155,16 +155,19 @@ def parallel_replays(x, names, bank, baseline, seed_id, indices, progress=None):
 def recommend(x, names, control: Control, *, seed_id=401, progress=None, parallel=False):
     """Use a control calculated on the same immutable input and original position order."""
     x = checked(x, training=True)
-    require("president", x.shape[1])
+    technical = control.technical
+    if technical and parallel:
+        raise ValueError("Технические проверки выполняются последовательно.")
+    require("president", x.shape[1], technical=technical)
     if len(names) != x.shape[1] or len(control.labels) != len(x):
         raise ValueError("Для отбора нужен полный контроль этого бюллетеня.")
     config = (control.chosen["alg"], control.chosen["k"])
     operations = effects(x, config, progress)
-    bank = nominate(x, operations)
+    bank = nominate(x, operations, technical=technical)
     details = {}
     native, baseline = measurements(x, control, bank, progress=progress, details=details)
     run = parallel_replays if parallel else replays
-    trials = run(x, names, bank, baseline, seed_id, range(4), progress)
+    trials = run(x, names, bank, baseline, seed_id, range(4), progress, **({"technical": True} if technical else {}))
     candidates, decision = practical(native, trials)
     mask = next(row["mask"] for row in decision if row["winner"])
     labels, centers = baseline[mask]
@@ -177,5 +180,5 @@ def recommend(x, names, control: Control, *, seed_id=401, progress=None, paralle
         operations,
         trials,
         details[mask],
-        admission=admission_status(x.shape[1]),
+        admission="not_applicable" if technical else admission_status(x.shape[1]),
     )

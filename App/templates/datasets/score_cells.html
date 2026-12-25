@@ -1,1 +1,1 @@
-{% load metrics %}<td>{{ s.dim }}</td><td>{{ s.k }}</td><td>{{ s.q|pp }}</td><td>{{ s.c10|pct }}</td><td>{% if s.k > 1 %}{{ s.sil|coeff }}{% else %}н/д{% endif %}</td><td>{{ s.worst|pp }}</td>
+{% load metrics %}<td>{{ s.dim }}</td><td>{{ s.k }}</td><td>{{ s.q|pp }}</td><td>{{ s.c10|pct }}</td><td>{% if s.k > 1 and not ui.constant %}{{ s.sil|coeff }}{% else %}н/д{% endif %}</td><td>{{ s.worst|pp }}</td>

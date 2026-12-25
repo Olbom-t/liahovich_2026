@@ -55,7 +55,10 @@ def run_next(*, parallel_replays=False):
         counts = [r["counts"] for r in data["report"]["accepted"]]
         names = [name for _, name in data["mapping"]["votes"]]
         op = job.request_data["operation"]
-        check_scope(data, op, job.request_data)
+        check_scope(data, op, job.request_data, executing=True)
+        technical = data.get("technical", False)
+        if technical and parallel_replays:
+            raise ValueError("Для технических испытаний нужен последовательный исполнитель.")
         if op == "apply":
             from ballot.application import apply_model
 
@@ -74,7 +77,7 @@ def run_next(*, parallel_replays=False):
             seed_id = job.request_data["seed_id"]
             with threadpool_limits(limits=1):
                 if op == "ha":
-                    result = ha.evaluate(counts, names, parent, seed_id, progress)
+                    result = ha.evaluate(counts, names, parent, seed_id, progress, technical=technical)
                 else:
                     result = restoration.evaluate(counts, names, parent["tree"], seed_id, progress, noise=op == "cf")
                 result["seconds"] = monotonic() - start
@@ -83,11 +86,13 @@ def run_next(*, parallel_replays=False):
         if op == "duma":
             with threadpool_limits(limits=1):
                 progress("Расчёт опорных составов")
-                selected = fit_tree(counts, names, 1632000000 + 10000 * job.request_data["seed_id"], progress)
+                selected = fit_tree(
+                    counts, names, 1632000000 + 10000 * job.request_data["seed_id"], progress, technical=technical
+                )
                 selected["seconds"] = monotonic() - start
                 publish(job, "tree", selected)
                 progress("Подготовка G3")
-                model = dictionary(counts, selected, progress)
+                model = dictionary(counts, selected, progress, technical=technical)
                 publish(
                     job,
                     "coordinates",
@@ -96,7 +101,7 @@ def run_next(*, parallel_replays=False):
             return True
         progress("Полный профиль · начало")
         with threadpool_limits(limits=1):
-            control = full_control(counts, names, progress=progress)
+            control = full_control(counts, names, progress=progress, technical=technical)
             if op in ("verify", "holdout"):
                 parent = VoteJob.objects.get(
                     version_id=job.version_id, uuid=job.request_data["parent"], state=State.DONE

@@ -4,6 +4,7 @@ import numpy as np
 
 from ballot.coordinates import decode, encode, matrix
 from ballot.distance import aggregate, checked, rank
+from ballot.policy import POLICY, TEST_NOTICE, routes_for
 from ballot.selection import mask_key
 from ballot.tree import route
 from ballot.widths import ALGORITHM, NOTICE, STANDARD, require
@@ -11,7 +12,22 @@ from ballot.widths import ALGORITHM, NOTICE, STANDARD, require
 SCHEMA = "vote-model/1"
 
 
-def metadata(branch, m):
+def metadata(branch, m, *, campaign=None, technical=False):
+    if campaign is not None and "kind" in campaign:
+        if branch not in routes_for(campaign, m, technical):
+            raise ValueError("Несовместимая процедура модели.")
+        out = dict(
+            schema="vote-model/3",
+            procedure=branch,
+            width=m,
+            policy=POLICY,
+            technical=technical,
+            algorithm=ALGORITHM if technical or STANDARD[branch] != m else "original/1",
+        )
+        if technical or STANDARD[branch] != m:
+            out["notice"] = TEST_NOTICE if technical else NOTICE
+        return out
+
     require(branch, m)
     if STANDARD[branch] == m:
         # Preserve the original vote-model/1 digest, including saved application jobs.
@@ -27,9 +43,13 @@ def array(value, shape):
 
 
 def validate_structure(model, branch, m):
-    if STANDARD[branch] == m and ("algorithm" in model or model.get("width", m) != m):
+    if (
+        "kind" not in model["campaign"]
+        and STANDARD[branch] == m
+        and ("algorithm" in model or model.get("width", m) != m)
+    ):
         raise ValueError("Несовместимая версия алгоритма.")
-    for key, value in metadata(branch, m).items():
+    for key, value in metadata(branch, m, campaign=model["campaign"], technical=model.get("technical", False)).items():
         if model.get(key) != value:
             raise ValueError("Несовместимая версия алгоритма.")
     blocks = tuple(model["blocks"])
@@ -41,7 +61,7 @@ def validate_structure(model, branch, m):
     if not 1 <= k <= 5000:
         raise ValueError("Некорректное число групп.")
     if branch == "president":
-        if m != 4 and model["mask"] != "FULL":
+        if (m != 4 or model.get("technical")) and model["mask"] != "FULL":
             raise ValueError("Экспериментальная модель допускает только FULL.")
         if checked(model["medoids"]).shape != (k, m):
             raise ValueError("Неверные размеры медоидов.")
@@ -87,6 +107,12 @@ def validate_structure(model, branch, m):
                 raise ValueError("Декодер несовместим с локальными осями.")
 
 
+def model_procedure(model):
+    if "kind" in model["campaign"]:
+        return model["procedure"]
+    return model["campaign"]["branch"]
+
+
 def compatible(model, campaign, names):
     if campaign != model["campaign"]:
         raise ValueError("Различаются версия модели, кампания или регион.")
@@ -94,7 +120,7 @@ def compatible(model, campaign, names):
     if len(set(names)) != len(names) or len(names) != len(source) or set(names) != set(source):
         raise ValueError("Не совпадают все подтверждённые позиции бюллетеня.")
     try:
-        validate_structure(model, campaign["branch"], len(names))
+        validate_structure(model, model_procedure(model), len(names))
     except (TypeError, KeyError, IndexError, OverflowError) as exc:
         raise ValueError("Повреждена модель.") from exc
     return [names.index(name) for name in source]
@@ -118,7 +144,7 @@ def apply_model(model, x, names, campaign, *, training=False):
         raise ValueError("Число столбцов голосов расходится с подтверждённой картой.")
     x = x[:, order]
     blocks = model["blocks"]
-    if campaign["branch"] == "president":
+    if model_procedure(model) == "president":
         y = nearest(x, model["medoids"], blocks)
         if training:
             for g, index in enumerate(model["centers"]):

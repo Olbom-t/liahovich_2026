@@ -20,7 +20,7 @@
 <tbody>{% for r in proposal.candidates %}<tr>
 <th>{{ r.mask }}</th><td>{{ r.dim }}</td><td>{{ r.q|floatformat:5 }}</td><td>{{ r.c10|floatformat:5 }}</td><td>{{ r.sil|floatformat:5 }}</td><td>{{ r.unjustified|floatformat:5 }}</td><td>{{ r.loss|floatformat:5 }}</td><td>{{ r.H|floatformat:5 }}</td><td>{{ r.M|floatformat:5 }}</td><td>{{ r.rank_vector }}{% if r.winner %} · выбран{% endif %}</td>
 </tr>{% endfor %}</tbody></table></div>
-<p>U — доля УИК без положительного запаса, L — максимальная потеря расстояния TV. В маске каждое число обозначает блок кандидатов по битам, начиная с 1, 2, 4, 8 в порядке бюллетеня.</p>
+<p>U — доля УИК без положительного запаса, L — максимальная потеря расстояния TV. В маске каждое число обозначает блок позиций по битам, начиная с 1, 2, 4, 8 в порядке бюллетеня.</p>
 <h3 class="h6">Ранги между размерностями</h3>
 <ul>{% for r in proposal.decision %}<li>{{ r.mask }} · {{ r.rank_vector }}{% if r.winner %} · выбран{% endif %}</li>{% endfor %}</ul>
 </details>

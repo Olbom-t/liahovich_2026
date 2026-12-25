@@ -8,7 +8,7 @@ from ballot.widths import require
 
 
 def matrix(blocks, m=14):
-    require("duma", m)
+    require("duma", m, technical=True)  # pure incidence matrix, including saved models
     rank(blocks, m)
     if sum(blocks) != (1 << m) - 1:
         raise ValueError("Блоки не покрывают бюллетень.")
@@ -34,10 +34,10 @@ def signal(p, n):
     return 0.5 * (cov + cov.T)
 
 
-def fit_local(x, blocks):
+def fit_local(x, blocks, *, technical=False):
     x = checked(x)
     m = x.shape[1]
-    require("duma", m)
+    require("duma", m, technical=technical)
     n = x.sum(1)
     p = x / n[:, None]
     incidence = matrix(blocks, m)
@@ -78,8 +78,8 @@ def decode(coords, model, d=3):
     return simplex(np.asarray(model["mu"]) + coords[:, :size] @ model["decoder"][str(size)])
 
 
-def dictionary(counts, selected, progress=None):
-    x = checked(counts, training=True)
+def dictionary(counts, selected, progress=None, *, technical=False):
+    x = checked(counts, training=True, technical=technical)
     blocks = selected["blocks"]
     totals, _ = aggregate(x, blocks)
     labels = route(totals, selected["nodes"])
@@ -92,7 +92,7 @@ def dictionary(counts, selected, progress=None):
         if progress:
             progress(f"G3 · группа {group + 1} из {len(selected['sizes'])}")
         ix = np.flatnonzero(labels == group)
-        model = fit_local(x[ix], blocks)
+        model = fit_local(x[ix], blocks, technical=technical)
         models.append(model)
         block_scores = encode(totals[ix], model)
         restored[ix] = decode(block_scores, model)

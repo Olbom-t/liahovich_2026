@@ -22,10 +22,10 @@ def complete(blocks, width):
     return tuple(sorted([*blocks, *([remainder] if remainder else [])]))
 
 
-def expand(x, sources):
+def expand(x, sources, *, technical=False):
     p = shares(x)
     width = p.shape[1]
-    require("duma", width)
+    require("duma", width, technical=technical)
     atoms = blocks_for("FULL", width)
     bank = {}
 
@@ -47,13 +47,15 @@ def expand(x, sources):
     return {key: sorted(methods) for key, methods in bank.items()}
 
 
-def build(x, names, progress=None):
-    canonical_x, order = canonical(x, names)
-    require("duma", canonical_x.shape[1])
+def build(x, names, progress=None, *, technical=False):
+    canonical_x, order = canonical(x, names, technical=technical)
+    require("duma", canonical_x.shape[1], technical=technical)
     # Only the list of nominations is passed to the tree. The upstream winner is unused.
     ref = evaluate(x, canonical_x, order, None, progress)
     config = (ref.chosen["alg"], ref.chosen["k"])
     ops = effects(x, config, progress)
-    proposed = nominate(x, ops)
+    proposed = nominate(x, ops, technical=technical)
     source = [dict(mask=m, methods="|".join(tags)) for m, tags in proposed.items()]
-    return dict(version=VERSION, origin="new", reference=config, sources=source, bank=expand(x, source))
+    return dict(
+        version=VERSION, origin="new", reference=config, sources=source, bank=expand(x, source, technical=technical)
+    )

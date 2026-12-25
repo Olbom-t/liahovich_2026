@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -9,8 +10,9 @@ from django.utils import timezone
 from apps.common.access import require_project_role
 from apps.datasets.versions import digest, verified
 from apps.projects.models import ProjectMembership
+from ballot.policy import POLICY, SCHEMA, cm_allowed, notice, procedure, routes
 from ballot.strict import validate_decision
-from ballot.widths import ALGORITHM, EXPERIMENTAL, require
+from ballot.widths import ALGORITHM
 
 from .models import VoteJob, VotePart
 
@@ -43,37 +45,52 @@ def get_job(user, project, job_uuid):
     return get_object_or_404(VoteJob.objects.select_related("version"), uuid=job_uuid, version__project=project)
 
 
-def check_scope(data, operation, spec=None):
-    branch = data["campaign"]["branch"]
-    m = len(data["mapping"]["votes"])
-    require(branch, m)
-    algorithm = ALGORITHM if m in EXPERIMENTAL[branch] else None
-    if spec is not None and spec.get("algorithm") != algorithm:
-        raise ValueError("Несовместимая версия алгоритма.")
-    if operation == "verify" and (branch != "president" or m != 4):
+def check_scope(data, operation, spec, *, executing=False):
+    branch = procedure(data, spec)
+    if branch not in routes(data):
+        raise ValueError("Ширина или процедура недоступна для этой кампании.")
+    if data["schema"] == SCHEMA and spec.get("policy") != POLICY:
+        raise ValueError("Несовместимая версия правил запуска.")
+    if executing and data.get("technical") and not getattr(settings, "VOTE_TECHNICAL", False):
+        raise ValueError("Технические испытания отключены.")
+    if operation == "verify" and not cm_allowed(data, branch):
         raise ValueError("CM1.2-D неприменим к этому бюллетеню.")
-    if operation == "holdout" and (branch != "president" or m == 4):
+    if operation == "holdout" and (branch != "president" or cm_allowed(data, branch) or data.get("technical")):
         raise ValueError("Отдельная проверка 12+12 доступна только в экспериментальной президентской ветви.")
-
+    algorithm = ALGORITHM if notice(data, branch) else None
+    if spec.get("algorithm") != algorithm:
+        raise ValueError("Несовместимая версия алгоритма.")
+    if data.get("technical") and operation == "ha" and len(data["mapping"]["votes"]) not in (5, 6, 7, 8):
+        raise ValueError("HA в техническом протоколе только для 5–8 позиций.")
+    if data.get("technical") and operation not in ("president", "duma", "ha", "apply"):
+        raise ValueError("Операция вне протокола технической проверки.")
     if operation != "apply" and (
         operation not in PHASES
         or (operation != "ha" and branch != ("duma" if operation in ("duma", "cv", "cf") else "president"))
         or not data["report"]["eligible"]
     ):
         raise ValueError("Для этого массива расчёт недоступен.")
-    return algorithm
 
 
 def submit(version, user, request_id, operation="control", seed_id=401, parent=None):
     require_project_role(user, version.project, ProjectMembership.Role.ANALYST)
     data = verified(version)
-    branch = data["campaign"]["branch"]
-    algorithm = check_scope(data, operation)
     if operation != "apply" and any(sum(r["counts"]) >= 10**9 for r in data["report"]["accepted"]):
         raise ValueError("Превышено ограничение генератора NumPy.")
     spec = dict(protocol=PROTOCOL, operation=operation, seed_id=seed_id, input_sha=version.input_sha)
-    if algorithm:
-        spec["algorithm"] = algorithm
+    if data["schema"] == SCHEMA:
+        if operation in ("president", "duma", "control"):
+            branch = "president" if operation == "control" else operation
+        elif parent:
+            branch = procedure(parent.version.snapshot, parent.request_data)
+        else:
+            raise ValueError("Нужен завершённый основной запуск.")
+        spec.update(procedure=branch, policy=POLICY)
+    else:
+        branch = procedure(data, spec)
+    if notice(data, branch):
+        spec["algorithm"] = ALGORITHM
+    check_scope(data, operation, spec, executing=True)
     if operation == "apply":
         from .saved_models import model_spec
 
@@ -168,7 +185,7 @@ def read_results(job):
 
 def parent_results(job):
     spec = job.request_data
-    branch = job.version.snapshot["campaign"]["branch"]
+    branch = procedure(job.version.snapshot, spec)
     parent = job.version.jobs.filter(uuid=spec["parent"], state=State.DONE).first()
     if (
         not parent
@@ -188,7 +205,7 @@ def validate_check(job, phase, content):
     spec = job.request_data
     entries = content["trials"]
     if phase == "ha":
-        ids = [3, 4, 5] if job.version.snapshot["campaign"]["branch"] == "duma" else [1, 2]
+        ids = [3, 4, 5] if procedure(job.version.snapshot, spec) == "duma" else [1, 2]
         if (
             [s["v"] for s in content["summary"]] != ids
             or len(entries) != 8 * len(ids)

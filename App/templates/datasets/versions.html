@@ -10,27 +10,37 @@
 {% elif version %}
 <a href="{% url 'projects:vote_versions' project.uuid %}">Все версии</a>
 <h2 class="mt-3">{{ campaign.region }} · {{ campaign.year }} · версия № {{ version.pk }} · {{ version.created_at|date:"d.m.Y H:i:s" }}</h2>
+<p>{{ election_title }}{% if campaign.section %} · тур {{ campaign.round }} · округ {{ campaign.district }}{% endif %}</p>
 <details class="mb-3"><summary>Источник и контрольные суммы</summary>
-<p>Версия {{ version.uuid }} · {{ data.schema }} · Заголовки в строке {{ data.header }} · {{ data.encoding }} {{ data.separator }}</p>
+<p>Версия {{ version.uuid }} · {{ data.schema }} · Начало заголовка {{ data.header }}{% if data.provenance.levels %} · Строк в заголовке {{ data.provenance.levels|length }}{% endif %} · {{ data.encoding }} {{ data.separator }}</p>
 <div>SHA-256 файла · {{ version.source_sha }}</div><div>SHA-256 версии данных · {{ version.input_sha }}</div>
 <div>SHA-256 нормализованного входа · {{ data.normalized_sha }}</div>
-<ol>{% for h in data.headers %}<li>{{ h|default:"Без заголовка" }} · {% if forloop.counter0 == mapping.precinct %}УИК{% elif forloop.counter0 == mapping.total %}Итого{% else %}{% for index,name in mapping.votes %}{% if index == forloop.parentloop.counter0 %}Позиция {{ forloop.counter }} · {{ name }}{% endif %}{% endfor %}{% endif %}</li>{% endfor %}</ol>
+{% if reviewed_columns %}
+{% if data.provenance.merged %}<p>Объединённые ячейки заголовка · {{ data.provenance.merged|join:", " }}</p>{% endif %}
+<div class="table-responsive"><table class="table table-sm">
+<thead><tr><th>№</th><th>Исходный заголовок</th><th>Предложено</th><th>Подтверждено</th></tr></thead>
+<tbody>{% for number,title,before,after in reviewed_columns %}<tr>
+<td>{{ number }}</td><td>{{ title|default:"Без заголовка" }}</td><td>{{ before }}</td><td>{{ after }}
+{% for index,name in mapping.votes %}{% if index != None and index|add:1 == number %} · {{ forloop.counter }}. {{ name }}{% endif %}{% endfor %}
+</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<ol>{% for h in data.headers %}<li>{{ h|default:"Без заголовка" }} · {% if forloop.counter0 == mapping.precinct %}УИК{% elif forloop.counter0 == mapping.total %}Итого{% else %}{% for index,name in mapping.votes %}{% if index == forloop.parentloop.counter0 %}Позиция {{ forloop.counter }} · {{ name }}{% endif %}{% endfor %}{% endif %}</li>{% endfor %}</ol>{% endif %}
 </details>
 {% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% endif %}
 {% if runnable %}
 <form class="vote-hint mb-3" method="post" action="{% url 'projects:vote_start' project.uuid version.uuid %}">
 {% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}">
-<p>Фоновый расчёт по всем {{ report.accepted|length }} УИК. {% if campaign.branch == "president" %}Для внутренней настройки используется до 384 строк. Группы определяются по всему массиву.{% endif %}</p>
-{% if campaign.branch == "duma" %}
-<button class="btn btn-primary" name="operation" value="duma">Начать анализ</button><small class="ms-2">Будут рассчитаны дерево и координаты групп.</small>
-{% else %}
-<button class="btn btn-primary" name="operation" value="president">Начать анализ</button><details class="mt-3"><summary>Дополнительные действия</summary>
+<p>Фоновый расчёт по всем {{ report.accepted|length }} УИК. Для настройки 12.0-D используется до 384 строк.</p>
+{% for key,title in choices %}
+<button class="btn btn-primary" name="operation" value="{{ key }}">Начать анализ · {{ title }}</button>
+{% if key == "duma" %}<small class="ms-2">Будут рассчитаны дерево и координаты групп.</small>
+{% elif not technical %}<details class="mt-3"><summary>Дополнительные действия</summary>
 <button class="btn btn-outline-primary" name="operation" value="control">Только полный контроль</button></details>{% endif %}
+{% endfor %}
 </form>
 {% endif %}
 {% if version.jobs.all %}<section class="surface mb-4"><h2>История запусков</h2>
 {% for j in version.jobs.all %}
-<a class="record" href="{% url 'projects:vote_job' project.uuid j.uuid %}"><span>Запуск {{ j.pk }} · {% if j.request_data.operation == "apply" %}Применение модели{% elif j.request_data.operation == "ha" %}Проверка устойчивости{% elif j.request_data.operation == "cv" %}Восстановление CV{% elif j.request_data.operation == "cf" %}Восстановление CV и H/M{% elif j.request_data.operation == "holdout" %}Описательная проверка 12+12{% elif j.request_data.operation == "verify" %}Строгая проверка{% elif j.request_data.operation == "president" %}Президентский анализ{% elif j.request_data.operation == "duma" %}Думский анализ{% else %}Полный контроль{% endif %}<small>{{ j.created_at|date:"d.m.Y H:i:s" }}</small></span><span class="state state-{{ j.state }}">{{ j.get_state_display }}</span></a>
+<a class="record" href="{% url 'projects:vote_job' project.uuid j.uuid %}"><span>Запуск {{ j.pk }} · {% if j.request_data.operation == "apply" %}Применение модели{% elif j.request_data.operation == "ha" %}Проверка устойчивости{% elif j.request_data.operation == "cv" %}Восстановление CV{% elif j.request_data.operation == "cf" %}Восстановление CV и H/M{% elif j.request_data.operation == "holdout" %}Описательная проверка 12+12{% elif j.request_data.operation == "verify" %}Строгая проверка{% elif j.request_data.operation == "president" %}I · 12.0-D{% elif j.request_data.operation == "duma" %}II · дерево и G3{% else %}Полный контроль{% endif %}<small>{{ j.created_at|date:"d.m.Y H:i:s" }}</small></span><span class="state state-{{ j.state }}">{{ j.get_state_display }}</span></a>
 {% endfor %}</section>{% endif %}
 {% include "datasets/ballot_report.html" %}
 {% else %}

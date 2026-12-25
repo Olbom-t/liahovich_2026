@@ -27,15 +27,16 @@ def contraction(x, blocks):
     return maximum
 
 
-def select_tree(counts, names, bank, seed, progress=None):
-    x = checked(counts, training=True)
+def select_tree(counts, names, bank, seed, progress=None, *, technical=False):
+    x = checked(counts, training=True, technical=technical)
     width = x.shape[1]
-    require("duma", width)
+    require("duma", width, technical=technical)
     if "FULL" not in bank:
         raise ValueError("Нужен полный профиль всех партий.")
     distances = tv(x)
     trials = [
-        [data_draw(x, names, model, seed + 10 * h + j) for j in range(4)] for h, model in enumerate(("hyper", "multi"))
+        [data_draw(x, names, model, seed + 10 * h + j, technical=technical) for j in range(4)]
+        for h, model in enumerate(("hyper", "multi"))
     ]
     rows = []
     full = None
@@ -93,8 +94,8 @@ def select_tree(counts, names, bank, seed, progress=None):
     )
 
 
-def fit_tree(counts, names, seed, progress=None):
-    source = build(counts, names, progress)
-    result = select_tree(counts, names, source["bank"], seed, progress)
+def fit_tree(counts, names, seed, progress=None, *, technical=False):
+    source = build(counts, names, progress, technical=technical)
+    result = select_tree(counts, names, source["bank"], seed, progress, technical=technical)
     result["source"] = source
     return result

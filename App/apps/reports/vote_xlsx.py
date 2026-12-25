@@ -8,7 +8,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from ballot.distance import rank
-from ballot.schema import BRANCHES
+from ballot.policy import KINDS, PROCEDURES, election
 from ballot.tree_bank import blocks_for
 
 NA = "н/д"
@@ -83,11 +83,14 @@ def status(view):
 
 
 def scope_rows(view):
-    if not view.experimental:
-        return []
-    rows = [("Область применения", view.notice), ("Версия алгоритма", view.job.request_data["algorithm"])]
-    if view.data["campaign"]["branch"] == "president":
-        rows.append(("CM1.2-D", "Неприменим"))
+    campaign = view.data["campaign"]
+    rows = [("Вид выборов", KINDS[election(campaign)]), ("Процедура", PROCEDURES[view.procedure])]
+    if "section" in campaign:
+        rows.extend([("Секция", campaign["section"]), ("Тур", campaign["round"]), ("Округ", campaign["district"])])
+    if view.experimental:
+        rows.extend([("Область применения", view.notice), ("Версия алгоритма", view.job.request_data["algorithm"])])
+        if view.procedure == "president":
+            rows.append(("CM1.2-D", "Неприменим"))
     return rows
 
 
@@ -97,7 +100,6 @@ def summary(book, view, control, proposal):
     rows = [
         ("Кампания", campaign["name"]),
         *scope_rows(view),
-        ("Выборы", BRANCHES[campaign["branch"]]),
         ("Регион", campaign["region"]),
         ("Год", campaign["year"]),
         ("Запуск", str(view.job.uuid)),
@@ -130,7 +132,7 @@ def summary(book, view, control, proposal):
         rows.append(("CM1.2-D", "В этом запуске не проводилась"))
     rows.extend(
         [
-            ("Правило полного контроля", control.get("reason", "Дерево на всех партиях")),
+            ("Правило полного контроля", control.get("reason", "Дерево на всех позициях")),
             ("Индивидуальная надёжность HA", "Не оценивалась"),
             ("Восстановление на отложенных УИК", "Не оценивалось"),
             (
@@ -143,6 +145,7 @@ def summary(book, view, control, proposal):
             ),
         ]
     )
+    rows.extend(("Ограничение", note) for note in view.limitations)
     values(book, "Итог", [("Показатель", 38), ("Значение", 82)], rows, filters=False)
 
 
@@ -219,8 +222,8 @@ def compositions(view, proposal):
                 dim,
                 i + 1,
                 name,
-                column + 1,
-                view.data["headers"][column],
+                column + 1 if column is not None else NA,
+                view.data["headers"][column] if column is not None else "Восстановлено по итогу",
                 group or "Пропуск",
                 blocks[group - 1] if group else NA,
             ]
@@ -237,6 +240,8 @@ def metrics(book, view, control, proposal):
             data.append(("Контроль", "FULL", control["chosen"]))
         data.append(("Предложение", proposal["mask"], proposal["chosen"]))
 
+    constant = view.constant
+
     def rows():
         for role, mask, row in data:
             if tree:
@@ -248,6 +253,8 @@ def metrics(book, view, control, proposal):
                 series = "Панель 12.0-D · 3+3"
                 h, m = row.get("panel_H", row.get("H")), row.get("panel_M", row.get("M"))
             fields = [row.get(k) for k in ("q", "worst", "bigq", "c10", "sil")]
+            if constant:
+                fields[-1] = None
             yield [
                 role,
                 mask,
@@ -455,6 +462,20 @@ def workbook_bytes(view):
         strict_tables(book, view.parts)
     data = view.data
     report = data["report"]
+    if report.get("normalized"):
+        values(
+            book,
+            "Приведение чисел",
+            [("Строка", 14), ("Столбец", 14), ("В файле", 28), ("Голоса", 16)],
+            [[r[k] for k in ("line", "column", "source", "value")] for r in report["normalized"]],
+        )
+    if report.get("recovered"):
+        values(
+            book,
+            "Восстановленные голоса",
+            [("Строка", 14), ("Позиция", 14), ("Итого", 16), ("Известно", 16), ("Остаток", 16)],
+            [[r[key] for key in ("line", "position", "total", "observed", "value")] for r in report["recovered"]],
+        )
     issues = [
         [
             r["level"],
@@ -485,6 +506,11 @@ def workbook_bytes(view):
         ("Строка шапки", data["header"]),
         ("Кодировка CSV", data["encoding"] or NA),
         ("Разделитель CSV", data["separator"] or NA),
+        ("Подтверждение состава", data["mapping"].get("evidence", NA)),
+        ("Источник итога", "Сумма позиций" if data["mapping"]["total"] is None else "Контрольный столбец"),
+        ("Обозначения УИК", "Внутренние" if data["mapping"]["precinct"] is None else "Из файла"),
+        ("Условные позиции", ", ".join(map(str, data["mapping"].get("conditional", ()))) or NA),
+        ("Восстановлено значений", len(report.get("recovered", ()))),
         ("Исходных строк", report["source"]),
         ("Принято", len(view.rows)),
         ("Исключено", report["excluded"]),

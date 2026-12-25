@@ -16,9 +16,14 @@ def entropy(p):
     return entr(p) + entr(1 - p)
 
 
+def _row_scores(points, axis):
+    # Fixed summation order independent of the number of rows sent to BLAS.
+    return (points * axis).sum(axis=1)
+
+
 def split(points, n):
     m, d = points.shape
-    if m < 4:
+    if m < 4 or np.all(points == points[0]):
         return None
     deviations = points - points.mean(axis=0)
     scatter = deviations.T @ deviations
@@ -28,7 +33,11 @@ def split(points, n):
     axis = np.linalg.eigh(scatter)[1][:, -1]
     if axis[np.abs(axis).argmax()] < 0:
         axis = -axis
-    projections = points @ axis
+    return _cut(points, n, deviations, total, axis, points @ axis, retry=True)
+
+
+def _cut(points, n, deviations, total, axis, projections, *, retry):
+    m, d = points.shape
     order = np.argsort(projections, kind="stable")
     sorted_scores = projections[order]
     boundaries = np.flatnonzero(np.diff(sorted_scores) > 0) + 1
@@ -40,6 +49,15 @@ def split(points, n):
     best = improvements.argmax()
     j = cuts[best]
     threshold = sorted_scores[j - 1 : j + 1].sum() / 2
+    # Adjacent floats may have no representable midpoint. Keep the same
+    # partition with <= on the left. Never introduce a minimum gap tolerance.
+    if threshold == sorted_scores[j]:
+        threshold = sorted_scores[j - 1]
+    if retry:
+        stable = _row_scores(points, axis)
+        if not np.array_equal(stable <= threshold, projections <= threshold):
+            # A batch-only boundary cannot be used to route individual rows.
+            return _cut(points, n, deviations, total, axis, stable, retry=False)
     se = np.sqrt(np.maximum(1 - projections**2, 1e-16) / (4 * n))
     uncertainty = entropy(ndtr(-np.abs(projections - threshold) / se)).sum()
     residual = max(1 - improvements[best] / total, np.finfo(float).eps)
@@ -88,7 +106,7 @@ def route(counts, nodes):
         if "label" in node:
             labels[ix] = node["label"]
         else:
-            left = points[ix] @ node["axis"] <= node["threshold"]
+            left = _row_scores(points[ix], node["axis"]) <= node["threshold"]
             pending[path + "0"] = ix[left]
             pending[path + "1"] = ix[~left]
     if pending or (labels < 0).any():

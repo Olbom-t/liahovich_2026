@@ -1,5 +1,7 @@
 """HA streams on one frozen primary result. No production model is changed."""
 
+from hashlib import sha256
+
 import numpy as np
 
 from ballot.distance import aggregate, checked, rank, tv
@@ -60,7 +62,7 @@ def stream(x, names, parts, seed_id, h, rep, progress=None):
     return raw, variants, seed, inner
 
 
-def trials(x, names, parts, seed_id, progress=None):
+def trials(x, names, parts, seed_id, progress=None, *, technical=False):
     base = original(parts)
     for h, model in enumerate("HM"):
         for rep in range(4):
@@ -72,10 +74,12 @@ def trials(x, names, parts, seed_id, progress=None):
             step("Общий вход")
             raw, variants, seed, inner = stream(x, names, parts, seed_id, h, rep, step)
             distances = tv(raw)
+            trace = {"draw_sha": sha256(raw.astype(">i8", copy=False).tobytes()).hexdigest()} if technical else {}
             for v, (mask, y) in variants.items():
                 m0, y0 = base[v]
                 match = chance(y0, y, 114500 + rep)
                 yield dict(
+                    **trace,
                     id=seed_id,
                     v=v,
                     model=model,
@@ -106,10 +110,13 @@ def clean(value):
     return None if isinstance(value, float) and not np.isfinite(value) else value
 
 
-def evaluate(x, names, parts, seed_id, progress=None):
+def evaluate(x, names, parts, seed_id, progress=None, *, technical=False):
     x = checked(x, training=True)
     base = original(parts)
-    rows = list(trials(x, names, parts, seed_id, progress))
+    if technical and x.shape[1] not in (5, 6, 7, 8):
+        raise ValueError("Парный протокол HA только для 5–8 позиций.")
+    args = (x, names, parts, seed_id, progress)
+    rows = list(trials(*args, technical=True) if technical else trials(*args))
     expected = {(v, m, j) for v in base for m in "HM" for j in range(4)}
     if len(rows) != len(expected) or {(r["v"], r["model"], r["rep"]) for r in rows} != expected:
         raise ValueError("Требуются все 4+4 входа HA.")
@@ -128,6 +135,9 @@ def evaluate(x, names, parts, seed_id, progress=None):
             r=rank(blocks_for(mask, len(names)), len(names)),
             **g.scores,
         )
+        if technical:
+            # At the original input HA4 and HA5 share the same fitted tree.
+            item["loss"] = 0.0 if mask == "FULL" else parts["proposal" if v == 2 else "tree"]["chosen"]["loss"]
         js = []
         for m in "HM":
             batch = [r for r in rows if r["v"] == v and r["model"] == m]

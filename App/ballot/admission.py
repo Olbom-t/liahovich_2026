@@ -164,7 +164,7 @@ def pick(rows, order):
 
 def internal(counts, names, control, bank, progress=None):
     c, order = canonical(counts, names)
-    if c.shape[1] != 4 or order != control.position_order or len(c) != len(control.labels):
+    if c.shape[1] != 4 or control.technical or order != control.position_order or len(c) != len(control.labels):
         raise ValueError("Нет совместимого полного контроля.")
     d = tv(c)
     y = control.labels

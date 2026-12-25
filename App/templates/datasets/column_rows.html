@@ -1,7 +1,7 @@
   <div class="table-responsive">
     <table class="table align-middle map-table"><thead><tr><th>№</th><th>Заголовок</th><th>Первые значения</th><th>Роль</th><th>Порядок</th><th>Название позиции</th></tr></thead>
     <tbody>{% for c in items %}<tr>
-      <td>{{ c.index|add:1 }}</td><th scope="row">{{ c.header|default:"Без названия" }}</th>
+      <td>{{ c.index|add:1 }}</td><th scope="row">{{ c.header|default:"Без названия" }}<small class="d-block text-muted">{{ c.hint }}</small>{% if c.warning %}<small class="d-block text-danger">{{ c.warning }}</small>{% endif %}{% if c.percent %}<small class="d-block text-muted">Возможны проценты</small>{% endif %}</th>
       <td>{% for v in c.examples %}{{ v|default:"(пусто)" }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
       <td><select class="form-select" name="role{{ c.index }}" aria-label="Роль {{ c.index|add:1 }}">{% for k,v in roles.items %}<option value="{{ k }}" {% if k == c.role %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
       <td><input class="form-control" type="text" inputmode="numeric" name="order{{ c.index }}" value="{{ c.order }}" aria-label="Порядок {{ c.index|add:1 }}"></td>

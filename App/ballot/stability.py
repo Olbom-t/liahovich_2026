@@ -20,8 +20,8 @@ def draw(x, model, seed):
     return np.stack([rng.multinomial(int(m), row / t) for row, t, m in zip(x, n, sizes, strict=True)])
 
 
-def data_draw(counts, names, model, seed):
-    x, order = canonical(counts, names)
+def data_draw(counts, names, model, seed, *, technical=False):
+    x, order = canonical(counts, names, technical=technical)
     return draw(x, model, seed)[:, np.argsort(order)]
 
 

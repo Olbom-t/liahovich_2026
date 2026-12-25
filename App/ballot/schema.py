@@ -16,9 +16,14 @@ class Campaign:
 
 @dataclass(frozen=True)
 class Mapping:
-    precinct: int
-    votes: tuple[tuple[int, str], ...]  # ordered source column indices and confirmed names
+    precinct: int | None
+    votes: tuple[tuple[int | None, str], ...]  # ordered source column indices and confirmed names
     total: int | None = None
+    expected: int | None = None
+    evidence: str = ""
+    recover: int | None = None
+    conditional: tuple[int, ...] = ()
+    summaries: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -29,3 +34,15 @@ class Precinct:
 
     def key(self, version: str) -> tuple[str, int]:
         return version, self.line
+
+
+@dataclass(frozen=True)
+class BallotCampaign:
+    kind: str
+    name: str
+    year: int
+    region: str
+    round: str
+    district: str
+    section: str
+    marks: int = 1

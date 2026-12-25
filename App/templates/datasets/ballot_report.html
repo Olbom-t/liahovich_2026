@@ -9,6 +9,18 @@
     <div class="col-6 col-md-3"><dt>Требуют исправления</dt><dd class="fs-4">{{ report.errors }}</dd></div>
   </dl>
   <p>Порядок голосов · {% for index,name in mapping.votes %}{{ name }}{% if not forloop.last %} → {% endif %}{% endfor %}</p>
+  {% if mapping.evidence %}
+  <details class="mb-3" {% if report.recovered %}open{% endif %}><summary>Журнал преобразований · {{ report.recovered|length }} восстановлений</summary>
+  <p>Подтверждено пользователем · {{ mapping.expected }} позиций · {{ mapping.evidence }}</p>
+  <p>{% if mapping.total == None %}Итог вычислен по полному составу.{% else %}Итог сверен по столбцу {{ mapping.total|add:1 }}.{% endif %}
+  {% if mapping.precinct == None %}Внутренние обозначения по исходным строкам.{% endif %}
+  {% if mapping.conditional %}Условные названия для позиций {{ mapping.conditional|join:", " }}. Перенос модели ограничен.{% endif %}</p>
+  <p>Остальные принятые значения подтверждены. Неопределённые значения перечислены среди ошибок и не используются.</p>
+  {% if report.normalized %}<p>Приведено к целым числам · {{ report.normalized|length }}. Первые преобразования</p>
+  <ul>{% for v in report.normalized|slice:":5" %}<li>Строка {{ v.line }}, столбец {{ v.column }} · «{{ v.source }}» → {{ v.value }}</li>{% endfor %}</ul>{% endif %}
+  {% if mapping.summaries %}<p>Исключены своды · строки {{ mapping.summaries|join:", " }}</p>{% endif %}
+  {% if report.recovered %}<div class="table-responsive" style="max-height:18rem"><table class="table"><thead><tr><th>Строка</th><th>Позиция</th><th>Итог − известные голоса</th><th>Восстановлено</th></tr></thead>
+  <tbody>{% for r in report.recovered %}<tr><td>{{ r.line }}</td><td>{{ r.position }}</td><td>{{ r.total }} − {{ r.observed }}</td><td>{{ r.value }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</details>{% endif %}
   {% if report.accepted %}
   <details class="mb-3"><summary>Первые принятые строки</summary>
     {% for p in report.accepted|slice:":3" %}<div>Строка {{ p.line }} · УИК {{ p.label }} · {{ p.counts|join:" / " }}</div>{% endfor %}

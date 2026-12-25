@@ -1,6 +1,6 @@
 """12.0-D, FULL and projected settings. All fits use vote counts supplied by the caller."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.cluster.hierarchy import linkage
@@ -23,6 +23,7 @@ class Control:
     centers: np.ndarray
     position_order: tuple[int, ...]
     geometry: Geometry
+    technical: bool = False
 
 
 def choose(rows):
@@ -124,10 +125,11 @@ def fits(d, only=None):
         yield ("hierarchy", k), hierarchy[k]
 
 
-def full_control(counts, names, *, progress=None):
+def full_control(counts, names, *, progress=None, technical=False):
     x, order = canonical(counts, names)
-    require("president", x.shape[1])
-    return evaluate(counts, x, order, None, progress)
+    require("president", x.shape[1], technical=technical)
+    result = evaluate(counts, x, order, None, progress)
+    return replace(result, technical=True) if technical else result
 
 
 def evaluate(counts, x, order, blocks, progress=None):

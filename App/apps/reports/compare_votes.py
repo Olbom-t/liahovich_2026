@@ -6,9 +6,10 @@ from apps.analytics.vote_jobs import CHECKS, State
 from apps.datasets.versions import verified
 from apps.reports.vote_results import VoteResults
 from ballot.distance import rank
+from ballot.pairing import paired_ha
+from ballot.policy import PROCEDURES, notice, procedure
 from ballot.stability import adjusted_rand
 from ballot.tree_bank import blocks_for
-from ballot.widths import EXPERIMENTAL, NOTICE
 
 TITLES = {
     **CHECKS,
@@ -16,7 +17,7 @@ TITLES = {
     "president": "Первичный отбор",
     "holdout": "Описательная проверка 12+12",
     "verify": "Строгая проверка",
-    "duma": "Думский анализ",
+    "duma": "Дерево и G3",
     "apply": "Применение модели",
 }
 
@@ -26,7 +27,8 @@ def describe_job(job):
     op = job.request_data["operation"]
     record = dict(
         job=job,
-        notice=NOTICE if len(data["mapping"]["votes"]) in EXPERIMENTAL[data["campaign"]["branch"]] else "",
+        notice=notice(data, procedure(data, job.request_data)),
+        procedure=PROCEDURES[procedure(data, job.request_data)],
         operation=TITLES[op],
         campaign=data["campaign"],
         n=len(data["report"]["accepted"]),
@@ -36,6 +38,7 @@ def describe_job(job):
     if job.state != State.DONE:
         return record
     view = VoteResults(job)
+    record.update(constant=view.constant, limitations=view.limitations)
     if view.active:
         r = view.active
         record.update(
@@ -57,6 +60,8 @@ def describe_job(job):
             record["axes_used"] = sorted({len(z) for z in r["coordinates"]})
     elif op == "ha":
         record.update(stability=view.parts[op]["summary"])
+        if data.get("technical"):
+            record["technical_ha"] = view.parts[op]
     else:
         record.update(restoration=view.parts[op]["original"])
     return record
@@ -69,8 +74,18 @@ def compare(left, right):
         return dict(reason="Разные входы. Нет подтверждённого соответствия всех строк и позиций.")
     if left["job"].state != State.DONE or right["job"].state != State.DONE:
         return dict(reason="Один из запусков не завершён.")
+    if "technical_ha" in left and "technical_ha" in right and left["procedure"] != right["procedure"]:
+        if left["job"].version_id != right["job"].version_id:
+            return dict(reason="Для парного протокола нужна одна версия.")
+        items = {r["job"].request_data["procedure"]: r["technical_ha"] for r in (left, right)}
+        paired = paired_ha(items["president"], items["duma"])
+        return dict(
+            reason="Техническое сравнение на 4 H и 4 M. Совпадение возмущённых входов проверено.", paired=paired
+        )
     if "labels" not in left or "labels" not in right:
         return dict(reason="Описательное сравнение проверок. CV, FIX, REFIT и HA имеют разные условия.")
+    if left.get("constant") or right.get("constant"):
+        return dict(reason="Доли совпадают во всех УИК. Согласие формальных групп не характеризует структуру данных.")
     a, b = (np.asarray(item["labels"], dtype=int) for item in (left, right))
     if len(a) < 2 or len(set(a)) < 2 or len(set(b)) < 2:
         return dict(reason="Недостаточно групп для содержательной оценки согласия.")

@@ -1,0 +1,14 @@
+{% load metrics %}
+<section class="surface mb-3"><h2>Проверка процедур на одном входе</h2>
+<p>HA1 — полный профиль I, HA2 — рекомендация I. HA3 — полное дерево, HA4 — закреплённые блоки, HA5 — диагностический повторный отбор. Рабочая пара — HA1 и HA4.</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Вариант</th><th>2–80 групп</th><th>Группы и размеры</th><th>Одиночки</th><th>r</th><th>Q95</th><th>Худший Q95</th><th>C10</th><th>Силуэт</th><th>ARI H/M</th><th>J* H/M</th><th>Потеря TV</th><th>P1</th><th>Один лист H/M</th></tr></thead>
+<tbody>{% for s in paired.variants %}
+<tr><th>HA{{ s.v }}</th><td>{{ s.admissible|yesno:"да,нет" }}</td><td>{{ s.k }} · {{ s.sizes|join:", " }}</td><td>{{ s.singletons }}</td><td>{{ s.r }} из {{ s.r0 }}</td>
+<td>{{ s.q|pp }}</td><td>{{ s.worst|pp }}</td><td>{{ s.c10|pct }}</td><td>{{ s.sil|coeff }}</td>
+<td>{{ s.ariH|coeff }} / {{ s.ariM|coeff }}</td><td>{{ s.JH|coeff }} / {{ s.JM|coeff }}</td><td>{{ s.loss|pp }}</td>
+<td>{% if s.v == 1 or s.v == 3 %}база{% else %}{{ s.P1|yesno:"да,нет,н/д" }} · ущерб {{ s.harm|default_if_none:"н/д" }} УИК{% endif %}</td><td>{{ s.collapsed.H }} / {{ s.collapsed.M }}</td></tr>
+{% endfor %}</tbody></table></div>
+<p>P1 оценивается относительно полного профиля своей процедуры. HA5 повторяет исходный состав после переотбора в {{ paired.variants.4.sameH|pct }} H и {{ paired.variants.4.sameM|pct }} M. Для HA4 состав закреплён.</p>
+{% for p in paired.pairs %}<p><b>HA{{ p.left }} / HA{{ p.right }}</b> · {{ p.reason }}{% if p.winner %} · HA{{ p.winner }}{% endif %}
+{% if p.better %} · у HA{{ p.right }} лучше {{ p.better|join:", " }}{% endif %}{% if p.worse %} · хуже {{ p.worse|join:", " }}{% endif %}</p>{% endfor %}
+<p class="small">Направления сравниваются до округления. Проверка не выбирает рабочую процедуру и не даёт строгого допуска.</p></section>

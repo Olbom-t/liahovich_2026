@@ -14,7 +14,7 @@ from apps.reports.checks import export_applied, export_check
 from apps.reports.interface import names_for, ui_context
 from apps.reports.vote_results import VoteResults, research_details
 from apps.reports.vote_xlsx import workbook_bytes
-from ballot.schema import BRANCHES
+from ballot.policy import KINDS, PROCEDURES, SECTIONS, election
 
 from .vote_jobs import CHECKS, State, cancel, get_job, submit
 
@@ -61,7 +61,15 @@ def detail(request, project_uuid, job_uuid):
         data = view.data
         rows = data["report"]["accepted"]
         ctx.update(notice=view.notice, campaign=data["campaign"], report=data["report"], filename=job.version.filename)
-        ctx.update(branch=BRANCHES[data["campaign"]["branch"]], stages=list(view.parts))
+        kind = election(data["campaign"])
+        ctx.update(
+            branch=KINDS[kind],
+            procedure=view.procedure,
+            procedure_title=PROCEDURES[view.procedure],
+            list_vote=SECTIONS[kind] == "list",
+            technical=data.get("technical"),
+            stages=list(view.parts),
+        )
         votes = data["mapping"]["votes"]
         op = job.request_data["operation"]
         if op == "apply" and "apply" in view.parts:
@@ -86,7 +94,13 @@ def detail(request, project_uuid, job_uuid):
         if op in CHECKS:
             ctx.update(check_title=CHECKS[op], can_export=job.state == State.DONE, diagnostic=view.parts.get(op))
         if job.state == State.DONE and op in ("president", "duma"):
-            ctx["actions"] = [(key, title, uuid4()) for key, title in CHECKS.items() if op == "duma" or key == "ha"]
+            ctx["actions"] = [
+                (key, title, uuid4())
+                for key, title in CHECKS.items()
+                if (op == "duma" and not data.get("technical"))
+                or key == "ha"
+                and (not data.get("technical") or len(votes) in (5, 6, 7, 8))
+            ]
             ctx["related"] = [
                 (r, CHECKS[r.request_data["operation"]])
                 for r in job.version.jobs.filter(
@@ -251,6 +265,8 @@ def apply_saved(request, project_uuid, job_uuid):
     ctx = dict(project=project, job=source, versions=project.vote_versions.defer("snapshot"), request_id=uuid4())
     try:
         ctx["model"] = load_model(source)
+        ctx["election_title"] = KINDS[election(ctx["model"]["campaign"])]
+        ctx["procedure_title"] = PROCEDURES[ctx["model"].get("procedure", ctx["model"]["campaign"].get("branch"))]
         ctx["composition"] = names_for(ctx["model"]["mask"], ctx["model"]["positions"])
         if request.method == "POST":
             if request.POST.get("confirm") != "yes":
@@ -296,7 +312,7 @@ def compare_jobs(request, project_uuid, job_uuid):
                 raise ValueError
             ctx["columns"] = [describe_job(r) for r in (first, other)]
             for col in ctx["columns"]:
-                col["branch"] = BRANCHES[col["campaign"]["branch"]]
+                col["branch"] = KINDS[election(col["campaign"])]
                 if col.get("mask"):
                     col["composition"] = names_for(col["mask"], col["positions"])
                     if col.get("proposal") or col["job"].request_data["operation"] == "duma":

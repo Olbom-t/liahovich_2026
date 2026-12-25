@@ -3,10 +3,10 @@
 {% block title %}{{ campaign.region }} · Результаты{% endblock %}
 {% block content %}
 <div class="between mb-3"><div><h1>{{ campaign.region }} <span class="visually-hidden">{{ job.get_state_display }}</span></h1>
-<div class="text-muted">{{ branch }} · {{ campaign.year }} год · {{ report.accepted|length }} УИК</div></div>
+<div class="text-muted">{{ branch }} · {{ procedure_title }} · {{ campaign.year }} год · {{ report.accepted|length }} УИК</div></div>
 <div class="tools"><span class="state state-{{ job.state }}">{{ job.get_state_display }}</span>
 {% if can_export %}<a class="btn btn-primary" href="{% url 'projects:vote_xlsx' project.uuid job.uuid %}">Скачать XLSX · все {{ report.accepted|length }} УИК</a>{% endif %}</div></div>
-{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% if campaign.branch == "president" %}<p>Строгий допуск неприменим. Используется полный состав.</p>{% endif %}{% endif %}
+{% if notice %}<p class="alert alert-warning">{{ notice }}</p>{% if procedure == "president" %}<p>Строгий допуск неприменим. Используется полный состав.</p>{% endif %}{% endif %}
 {% if active or job.error or not can_export %}
 <section class="vote-hint mb-3"><div aria-live="polite">{{ job.stage }} · Шаг {{ job.progress }}</div>
 {% if job.error %}<strong role="alert">{{ job.error }}</strong>{% endif %}
@@ -23,8 +23,9 @@
 <a href="#details">Подробности расчёта</a><a href="#engineering">Инженерные результаты</a></nav>
 <section data-panel="overview">
 {% if ui %}
+{% for note in ui.limitations %}<p class="alert alert-warning">{{ note }}</p>{% endfor %}
 <div class="surface metrics mb-3">
-<div>Участки<b>{{ report.accepted|length }}</b></div><div>{% if tree %}Партии{% else %}Кандидаты{% endif %}<b>{{ positions|length }}</b></div>
+<div>Участки<b>{{ report.accepted|length }}</b></div><div>{% if list_vote %}Партии{% else %}Кандидаты{% endif %}<b>{{ positions|length }}</b></div>
 <div>Группы<b>{{ ui.k }}</b></div><div>Независимая размерность<b>{{ ui.original }} → {{ ui.dim }}</b></div>
 <div>Сокращение<b>{{ ui.reduction|pct }}</b></div></div>
 <div class="vote-hint between mb-3"><div><strong>{{ ui.message }}</strong><div class="small">{% include "datasets/verdict.html" %}</div></div>
@@ -47,9 +48,9 @@
 <section data-panel="rows" hidden>{% include "datasets/assignments.html" %}</section>
 <section data-panel="quality" hidden>
 <div class="surface mb-3"><h2>Однородность и разделение групп</h2>
-<div class="metrics"><div>Q95 пар<b>{{ ui.scores.q|pp }}</b></div><div>Охват C10<b>{{ ui.scores.c10|pct }}</b></div><div>Средний силуэт<b>{% if ui.k > 1 %}{{ ui.scores.sil|coeff }}{% else %}н/д{% endif %}</b></div></div>
+<div class="metrics"><div>Q95 пар<b>{{ ui.scores.q|pp }}</b></div><div>Охват C10<b>{{ ui.scores.c10|pct }}</b></div><div>Средний силуэт<b>{% if ui.k > 1 and not ui.constant %}{{ ui.scores.sil|coeff }}{% else %}н/д{% endif %}</b></div></div>
 <p class="mt-3">Q95 — 95-й процентиль расстояний между парами УИК внутри групп. C10 — доля участков в группах, прошедших проверку порога 10 п. п. Силуэт характеризует разделение групп.</p>
-{% if ui.k == 1 %}Один лист. Силуэт и межгрупповая устойчивость не определены.{% endif %}</div>
+</div>
 <div class="surface"><h2>Устойчивость назначений</h2>
 <p>Однородность сама по себе не подтверждает устойчивость и содержательность групп.</p>
 {% if ui.k > 1 %}<p>Средний ARI внутренних повторов при выборке без возвращения и при мультиномиальной выборке соответственно —
@@ -65,7 +66,7 @@
 {% if ui %}<p>{% if tree %}Дерево Хеллингера. После выбора состава блоки закрепляются. Локальные координаты описывают УИК внутри групп.{% else %}Адаптивная кластеризация с контролем полного профиля. Рекомендация сама по себе не разрешает сокращение.{% endif %}</p>{% endif %}
 {% if job.request_data.parent %}<a href="{% url 'projects:vote_job' project.uuid job.request_data.parent %}">Исходный запуск</a>{% endif %}
 {% if chart and not held_proposal %}<a class="btn btn-outline-primary" href="{% url 'projects:vote_apply' project.uuid job.uuid %}">Применить модель к УИК</a>{% endif %}</div>
-{% if proposal %}{% include "datasets/extended.html" %}{% endif %}
+{% if proposal and not technical %}{% include "datasets/extended.html" %}{% endif %}
 {% if actions %}{% include "datasets/checks.html" %}{% endif %}
 {% if strict or held_proposal %}<p>Проверка относится к исходному запуску. Протокол и параметры доступны в инженерных результатах.</p>{% endif %}
 </section>

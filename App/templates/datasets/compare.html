@@ -17,10 +17,11 @@
 {% endif %}
 <p>Номера групп и локальные оси разных моделей напрямую не сопоставляются. Изменение числа групп может влиять на однородность.</p>
 </section>
+{% if paired %}{% include "datasets/paired.html" %}{% endif %}
 
-{% for c in columns %}{% if c.notice %}<p class="alert alert-warning">Запуск № {{ c.job.pk }} · {{ c.notice }}</p>{% endif %}{% endfor %}
+{% for c in columns %}{% for note in c.limitations %}<p class="alert alert-warning">Запуск № {{ c.job.pk }} · {{ note }}</p>{% endfor %}{% if c.notice %}<p class="alert alert-warning">Запуск № {{ c.job.pk }} · {{ c.notice }}</p>{% endif %}{% endfor %}
 <div class="surface table-responsive"><table class="table comparison"><thead><tr><th>Показатель</th>{% for c in columns %}<th><a href="{% url 'projects:vote_job' project.uuid c.job.uuid %}">{{ c.operation }} · № {{ c.job.pk }}</a></th>{% endfor %}</tr></thead><tbody>
-<tr><th>Выборы</th>{% for c in columns %}<td>{{ c.branch }} · {{ c.campaign.year }}</td>{% endfor %}</tr>
+<tr><th>Выборы</th>{% for c in columns %}<td>{{ c.branch }} · {{ c.procedure }} · {{ c.campaign.year }}</td>{% endfor %}</tr>
 <tr><th>Кампания</th>{% for c in columns %}<td>{{ c.campaign.name }} · {{ c.campaign.region }}</td>{% endfor %}</tr>
 <tr><th>Файл</th>{% for c in columns %}<td>{{ c.job.version.filename }}</td>{% endfor %}</tr>
 <tr><th>Состояние</th>{% for c in columns %}<td>{{ c.job.get_state_display }}</td>{% endfor %}</tr>
@@ -30,7 +31,7 @@
 <tr><th>Группы модели</th>{% for c in columns %}<td>{{ c.k|default:"—" }}</td>{% endfor %}</tr>
 <tr><th>Q95 пар</th>{% for c in columns %}<td>{{ c.scores.q|pp }}</td>{% endfor %}</tr>
 <tr><th>Охват C10</th>{% for c in columns %}<td>{{ c.scores.c10|pct }}</td>{% endfor %}</tr>
-<tr><th>Силуэт</th>{% for c in columns %}<td>{% if c.k > 1 %}{{ c.scores.sil|coeff }}{% else %}н/д{% endif %}</td>{% endfor %}</tr>
+<tr><th>Силуэт</th>{% for c in columns %}<td>{% if c.k > 1 and not c.constant %}{{ c.scores.sil|coeff }}{% else %}н/д{% endif %}</td>{% endfor %}</tr>
 <tr><th>Рекомендация</th>{% for c in columns %}<td>{% if c.recommendation %}{% include "datasets/composition.html" with parts=c.recommendation %}{% else %}—{% endif %}</td>{% endfor %}</tr>
 <tr><th>Применённый состав</th>{% for c in columns %}<td>{% if c.composition %}{% include "datasets/composition.html" with parts=c.composition %}{% else %}—{% endif %}</td>{% endfor %}</tr>
 <tr><th>Число осей</th>{% for c in columns %}<td>{% if c.axes %}{{ c.axes|join:", " }}{% elif c.axes_used %}{{ c.axes_used|join:", " }}{% else %}—{% endif %}</td>{% endfor %}</tr>

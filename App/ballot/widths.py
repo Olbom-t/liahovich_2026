@@ -16,8 +16,12 @@ def supported(branch, m):
     return branch in STANDARD and (m == STANDARD[branch] or m in EXPERIMENTAL[branch])
 
 
-def require(branch, m):
-    if not supported(branch, m):
+def permitted(branch, m, *, technical=False):
+    return supported(branch, m) or (technical and (branch, m) in (("president", 3), ("duma", 15)))
+
+
+def require(branch, m, *, technical=False):
+    if not permitted(branch, m, technical=technical):
         raise ValueError("Ширина бюллетеня недоступна для этой ветви.")
 
 

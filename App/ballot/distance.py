@@ -5,9 +5,11 @@ import numpy as np
 from ballot.validation import MAX_TOTAL
 
 
-def checked(counts, *, training=False):
+def checked(counts, *, training=False, technical=False):
+    # Geometry is also used to read existing results. Training is independently gated.
+    limit = 15 if technical or not training else 14
     a = np.asarray(counts)
-    if a.ndim != 2 or not (60 if training else 1) <= len(a) <= 5000 or not 2 <= a.shape[1] <= 14:
+    if a.ndim != 2 or not (60 if training else 1) <= len(a) <= 5000 or not 2 <= a.shape[1] <= limit:
         raise ValueError("Недопустимый размер матрицы голосов.")
     if not np.issubdtype(a.dtype, np.integer) or a.min() < 0 or a.max() > MAX_TOTAL:
         raise ValueError("Нужны целые неотрицательные счётчики в допустимых пределах.")
@@ -18,8 +20,8 @@ def checked(counts, *, training=False):
     return a
 
 
-def canonical(counts, names):
-    x = checked(counts, training=True)
+def canonical(counts, names, *, technical=False):
+    x = checked(counts, training=True, technical=technical)
     if len(names) != x.shape[1] or len(set(names)) != len(names):
         raise ValueError("Нужны уникальные имена позиций.")
     order = tuple(sorted(range(len(names)), key=lambda i: (x[:, i].astype(">i8").tobytes(), str(names[i]))))
@@ -28,7 +30,7 @@ def canonical(counts, names):
 
 def rank(blocks, width):
     used = 0
-    if not blocks or not 2 <= width <= 14:
+    if not blocks or not 2 <= width <= 15:
         raise ValueError("Не задан состав бюллетеня.")
     for b in blocks:
         if isinstance(b, bool) or not isinstance(b, (int, np.integer)) or not 0 < int(b) < 1 << width or int(b) & used:
